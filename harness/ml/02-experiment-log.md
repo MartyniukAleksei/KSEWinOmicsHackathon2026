@@ -15,6 +15,174 @@ examples of.
 
 ---
 
+## 2026-12-20 01:20 — hepa bonus: three feature hypotheses dead, two formula fixes real
+
+```
+## 2026-12-20 01:20 — hepa specialist: rank target on the actives head + block-3 in the mix objective
+cluster-CV:  B1 2.00  B2 1.63  B3 0.18  total 3.807  (3 seeds, ±0.105)   [ensemble 3.880]
+family-CV:   B1 1.61  B2 1.37  B3 0.00  total 2.982  (3 seeds, ±0.014)   [ensemble 3.046]
+baseline, same pipeline, raw target + b1b2 objective:
+cluster-CV:  B1 2.09  B2 1.52  B3 0.06  total 3.671  (3 seeds, ±0.066)   [ensemble 3.742]
+family-CV:   B1 1.66  B2 1.29  B3 0.00  total 2.946  (3 seeds, ±0.078)   [ensemble 3.003]
+what changed: actives head trained on normal scores; mix objective prices block 3
+verdict: keep both
+```
+
+Scale note: these are **bonus** points, blocks 1-3 only, 3 each, 9 total — not the 75-point
+main scale. Seeds 42-44. `total` is the seed mean ± std as the log format requires; the
+`ensemble` figure in brackets is the score of the seed-averaged prediction, which is what
+ships, and it is consistently ~0.07 above the seed mean.
+
+The bonus cell type is **hepa, confirmed**. Everything below is the specialist trained only
+on `log2_hepa`, scored out of fold on both protocols, three seeds (42-44), ensemble of the
+seeds' calibrated predictions. Bonus scale: blocks 1-3, 3 points each, 9 total.
+
+### What was measured
+
+| features | objective | cluster | family |
+|---|---|---:|---:|
+| base 2117 | b1b2 (old) | 3.742 | 3.003 |
+| **base 2117** | **b1b2b3 (new)** | **3.836** | **3.036** |
+| + 367 positional/geometric (`features_ext.py`) | b1b2b3 | 3.838 | — |
+| + 121 bpp + circular (`features_struct2.py`) | b1b2b3 | 3.811 | 2.998 |
+| + both (488) | b1b2b3 | 3.838 | 3.016 |
+| **base, actives head on normal scores** | **b1b2b3** | **3.880** | **3.046** |
+
+Both numbers in every row are ensembles; the seed means ± std for the baseline and the
+shipped configuration are in the canonical block at the top of this entry.
+
+### 1. Three feature groups, three zeros
+
+Positional trinucleotides in five bins, local folding in 80-nt windows, polypyrimidine
+tract geometry and its spacing to the nearest AUG, AUG/ORF statistics — **nothing**
+(3.838 against 3.836). Then the bpp mining the Kaggle OpenVaccine write-ups name as their
+largest single jump — per-position strongest partner, runner-up, margin, pairing entropy,
+the distribution of pair *distances*, least accessible window — plus loop-type fractions
+and **circular folding**, which matches the assay's actual topology and which no published
+IRES model does: **also nothing** (3.811). Both together: nothing (3.838).
+
+Seed spread is ±0.07, so these are not small gains, they are zeros. The reading: on 1598
+sequences with 895 actives, LightGBM on 2117 features has already extracted what this
+representation contains, and adding 121 or 488 correlated descriptors adds variance, not
+signal. Note the shape of the failure — `ext` raised rho and lowered AP consistently across
+seeds, which looked like a trade worth exploiting, and the hybrid never materialised
+because the formula fix below captured the same trade more cheaply.
+
+**Do not re-run these.** Both caches are on disk (`artifacts/ext_train.npy`,
+`artifacts/struct2_train.npy`) and both are dead ends for this cell type.
+
+### 2. The mix objective was pricing rho at half its value
+
+The per-fold mix search maximised `block1 + block2`, documented as "block 3 is a
+deterministic function of block 2's rho, so its uncalibrated value would only add noise".
+True about the noise, wrong about the weight. At the optimal amplitude,
+`block3 = 3k(1 - sqrt(1-rho^2))` with `k = R_hi/(R_hi-R_lo) = 1.478`, so
+
+```
+d(block3)/d(rho) = 3k·rho/sqrt(1-rho^2)   =  2.70  at rho 0.52
+                                              4.34  at rho 0.70
+```
+
+A unit of rho is worth **5.70** points and the search priced it at 3.00, the same as a unit
+of AP, which really is worth 3.00. The search therefore preferred the full-range head
+where the actives head paid better. Adding the *projected* block 3 to the objective
+(`b1b2b3`, `src/bonus.py::_merge_objective`) gives **+0.094 / +0.093 / +0.119** on the
+three feature sets — replicated, same sign, same size, as the derivative predicts.
+Internally it trades 0.08 of block 1 for 0.07 of block 2 and 0.10 of block 3.
+
+On the family protocol it is +0.033 on base and -0.009 on struct2, i.e. flat: rho there is
+0.45 and the weight on rho grows with rho, so the correction has less to work with.
+
+**`fit_final` was fixed too.** It ran its own mix search with the old objective hard-coded,
+so until this entry the shipped weights were not the configuration any logged number
+referred to. `objective` is now a parameter of both the CV and the fit, defaulting to
+`b1b2b3`.
+
+### 3. The calibration has nothing left in it
+
+Measured, not assumed: our RMSE among train actives is 0.3789 against **0.3784** for a
+perfect affine calibration at the same rho. The headroom in calibration is 0.006 of a
+point. Anything that is not rho is not worth doing.
+
+### 4. Why the reported block 3 understates the benchmark
+
+`R_hi = 0.3858` was derived on the *benchmark's* actives; we score on the *training*
+actives, whose spread is 0.4345 — wider. At our rho the best attainable RMSE is 0.3784 on
+our population against 0.3304 on the benchmark's, i.e. block 3 should be **0.46-0.64**
+there against the 0.178 we report. The logged total is a floor.
+
+### 5. The ceiling, computed
+
+`R_lo = 0.1247` is the assay's own replicate error. An oracle that knows the true
+biological mean exactly, scored through the official formulas over 200 noise draws:
+**block1 2.97, block2 2.85, block3 2.99, total 8.81 / 9**. Maximum attainable Spearman is
+`sqrt(R_hi^2 - R_lo^2)/R_hi = 0.946`. Ours is 0.540 — about 57 % of what the assay permits.
+**9/9 is not reachable by anything.**
+
+what changed: `_merge_objective` and an `objective` parameter on `_nested_merge` and
+`fit_final`; `--template` on `predict`; `src/features_ext.py` and `src/features_struct2.py`
+added and both measured as dead; weights refitted into `artifacts/bonus/`.
+verdict: **ship base 2117 + `b1b2b3`.** Quote 3.84 cluster / 3.04 family, both.
+
+---
+
+## 2026-12-19 22:10 — Windows checkout breaks the shipped weights; frozen RNA-FM settled as "no"
+
+Two findings from standing up the inference environment on a **Windows** machine
+(`uv venv --python 3.12`, the eight `environment.yml` pins installed exactly).
+
+### 1. `core.autocrlf=true` corrupts every LightGBM booster — submission-breaking
+
+`src/predict.py --self-test` failed with a wall of
+`[LightGBM] [Fatal] Model format error, expect a tree here`. The committed boosters are
+correct (`git diff` is empty); the **checkout** is not: with git's default
+`core.autocrlf=true` on Windows every `artifacts/final/*.txt` arrives CRLF, and
+LightGBM's text parser rejects it. The judges clone this repo themselves, so on any
+Windows box the deliverable was dead on arrival and no one would have seen it from
+macOS or Colab.
+
+Fix: `.gitattributes` with `artifacts/final/*.txt -text` (plus `*.npy`/`*.npz binary`),
+and the working copies normalised to LF. After that:
+
+```
+self-test: 12 synthetic rows predicted, repeat run identical: True
+self-test PASSED
+```
+
+Inference now reproduces on Windows from a clean venv, weights straight out of the
+repository, no retraining. **`.gitattributes` must be committed** — without it the fix
+is local to this machine only.
+
+### 2. Frozen RNA-FM embeddings: measured, and they do not help
+
+Lane S4's matrices were on disk but had no number in this log. All recomputed by
+`src/check_oof.py` (cluster protocol, the lane's own figures never read):
+
+| matrix | total/75 |
+|---|---:|
+| `oof_cluster_seed42` (branch A control) | 35.52 |
+| `oof_s4_A_pca64_cluster` (A + 64 PCs) | 35.54 |
+| `oof_s4_A_midlate_cluster` (A + mid/late layers) | 35.17 |
+| `oof_s4_A_last_cluster` (A + last layer) | 35.11 |
+| `oof_s4_A_both_cluster` (A + both) | 35.07 |
+| `oof_s4_midlate_cluster` (embeddings alone) | 24.63 |
+| `oof_s4_last_cluster` (embeddings alone) | 21.37 |
+
+**Disagreement #3 in `common/02-strategy-19dec-evening.md` is resolved by measurement,
+and the resolution is "no".** Embeddings alone lose 11–14 points to 2117 hand-built
+sequence features. Added to A they are flat at best: +0.02 for PCA-64 is inside the
+±0.11 seed spread, every other variant is −0.35 to −0.45. The family matrices agree
+(`oof_s4_A_family` 18.09, identical to the control; `oof_s4_last_family` **FAIL** 7.03).
+
+This matches the NeurIPS 2026 result cited in the research — frozen nucleotide
+embeddings losing to k-mers on 86–95 % of datasets — and it closes variant C.
+**Do not spend the remaining hours on a representation branch.**
+
+what changed: `.gitattributes` added, model files normalised to LF. No model change.
+verdict: **inference verified on Windows; variant C closed.**
+
+---
+
 ## 2026-12-19 20:28 — the shipped model on both protocols, and the nested check
 
 The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice**, on the
