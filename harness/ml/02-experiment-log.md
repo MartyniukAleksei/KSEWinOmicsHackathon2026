@@ -15,6 +15,100 @@ examples of.
 
 ---
 
+## 2026-12-20 00:30 — M4, RNA-FM fine-tuned end to end, both protocols, ONE seed
+
+```
+cluster-CV:  B1 11.21  B2  4.10  B3  0.00  B4 13.32  total 28.63  (1 seed, PASS)
+family-CV:   B1  5.73  B2  3.16  B3  0.00  B4  8.47  total 17.37  (1 seed, WARN)
+```
+`artifacts/oof_rnafm_v2_{cluster,family}.npy`, verified with `src/check_oof.py`. Full
+account in [`07-m4-rnafm-finetune.md`](07-m4-rnafm-finetune.md), live state and Drive file
+ids in [`../../work/ft/STATE.md`](../../work/ft/STATE.md).
+
+what changed: `multimolecule/rnafm` fine-tuned on the A100 — top 4 of 12 layers unfrozen
+(`lr 3e-5`, head `5e-4`, cosine + 10 % warmup, 12 epochs, batch 8), learnable ScalarMix over
+all 13 hidden states, masked `[mean, max, attn, 5'-100, 3'-100]` pooling, per-cell
+standardized SmoothL1 + active BCE + in-batch Pearson, checkpoint selection on val
+`B1+B2+B4`. ~4.5 min a fold, ~45 min a seed. **Memory was never the constraint** — the
+LoRA-vs-full fork was resolved to full fine-tuning and 40 GB was never close.
+
+**Worse than branch A standalone on both protocols. Keep it anyway, for one reason:** it
+retains **61 %** across the family split against branch A's 53 %, and its `family` block 2
+is **3.16 against branch A's 2.83** — the only artefact here whose block 2 does not
+collapse when homology is removed. Block 2 is the ρ-on-actives axis behind 33 of 75 points.
+
+Blend into branch A's 5-seed mean, z-matched per column then mapped back onto A's own
+location and scale — the formula and the sweep are in `work/ft/blend_check.py`, which
+reproduces this table from `artifacts/`:
+
+| protocol | base | w=0.10 | w=0.30 | **w=0.40** | w=0.50 |
+|---|---:|---:|---:|---:|---:|
+| cluster | 35.84 | 35.78 | 35.22 | 34.73 | 34.10 |
+| family | 19.05 | 19.73 | 20.66 | **20.83** | 20.66 |
+
+**family +1.78, cluster −0.06.** A family-protocol instrument only; an earlier claim from
+this lane that the cluster blend was free (+0.01) was measured against a different base and
+does not hold against branch A's 5-seed mean. Corrected here.
+
+verdict: **keep for the family protocol, at one seed, with two caveats that must travel
+with the number.** (1) **One seed** — rule 6 is not met; seeds 43/44 were never run because
+the Colab execution channel stopped running cells at 23:13 (a bare `print("ping")` hung the
+full 1800 s twice, `execution_count` null afterwards). (2) **The weights are not in the
+repository** — ten 138 MB `model.pt` in Drive, too large for the connector, unreachable
+without a live runtime; so the branch has an OOF result and **no path into `predict.py`**.
+Measured against the honest alternative — branch A plus *frozen* RNA-FM embeddings, 19.64
+family — fine-tuning is worth **+1.19**, on CPU-free hardware with an AGPL dependency.
+`multimolecule` is AGPL-3.0 and that is still undecided.
+
+Also superseded here: M4 v1 (`oof_rnafm_{cluster,family}.npy`, 19.80 / 1.87 **FAIL**, family
+ρ negative on mtubes and tcell). **Do not ensemble v1.** The four fixes that bought +8.83
+cluster / +15.50 family are listed in the note.
+
+---
+
+## 2026-12-19 23:45 — M5, the bonus single-cell specialists, both protocols
+
+Not the main model: the optional bonus, blocks 1-3 only, **3 points a block, 9 a cell**,
+on one cell type the organisers name later. Three specialists, one pipeline, cell type a
+parameter. `src/bonus.py`, weights in `artifacts/bonus/`, full write-up in
+[`04-m5-bonus-specialists.md`](04-m5-bonus-specialists.md).
+
+```
+cluster-CV:  mtubes 2.05+/-0.06   tcell 3.60+/-0.07   hepa 3.65+/-0.06   (of 9, 5 seeds)
+family-CV:   mtubes 0.29+/-0.16   tcell 0.00+/-0.00   hepa 2.96+/-0.07   (of 9, 5 seeds)
+```
+Against the shipped branch's own column, same folds, same seeds, identical calibration:
+**+0.23 / +0.45 / +0.11** on cluster, **-0.16 / 0.00 / +0.08** on family.
+
+what changed: three heads per cell (full-range regressor, activity classifier,
+actives-only regressor), mixed as `(1-t)z(full) + t z(act) + l z(logit)` with `t`, `l`
+and the calibration scale chosen **per cell** and **out of fold**. The shipped model must
+hold those common across cell types or block 4 collapses; a specialist has no block 4.
+
+Two findings that are not about the bonus:
+
+**The family protocol does not measure mtubes or tcell.** 204 of 207 myotube actives and
+297 of 300 tcell actives are Picornaviridae, i.e. family fold 0 entirely. Fold 0 trains on
+**3** actives; folds 1-4 hold 0, 1, 2 and 0 actives to validate on, and blocks 2-3 see
+actives only. The control: branch A's own column on the same folds scores 0.45 and 0.00.
+Both collapse together. Quote those two as *unmeasurable*, not as model ability. Hepa,
+whose actives spread across families, keeps 81% of its cluster score — that is what a real
+family number looks like.
+
+**Our training proxy understates block 3 for every branch.** Constant-kappa RMSE on
+*training* actives is 0.661 / 0.768 / 0.435 against leaflet `R_hi` 0.491 / 0.698 / 0.386,
+so block 3 pays nothing until rho among actives exceeds 0.67 / 0.44 / 0.45. The bonus lane
+reaches 0.244 / 0.478 / 0.503 and so scores a measured block 3 for tcell (0.204/5) and hepa
+(0.114/5) — the only non-zero measured block 3 anywhere in the repository.
+
+verdict: **keep, and submit the bonus if the named cell type is tcell or hepa.** The gain
+over the main model is real, consistently signed and small. A defect found by
+`src/check_oof.py` and fixed: an unguarded calibration scale on a near-empty fold produced
+RMSE 534.664 and a **-0.54** correlation with the truth on tcell/family. Guarded now;
+cluster numbers byte-identical after the fix.
+
+---
+
 ## 2026-12-19 20:28 — the shipped model on both protocols, and the nested check
 
 The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice**, on the

@@ -185,8 +185,18 @@ honest headline is 36.45 cluster / 18.61 family-disjoint.
 
 **Block 3 is effectively unscored by our three-cell models.** Every full-trio artifact we
 hold scores block 3 = 0.00, because the RMSE on actives never gets under the leaflet's
-`R_hi`. The only exception in the whole repository is the hepatocyte single-cell-type bonus
-model, at 0.15 of 5.00.
+`R_hi`. The only exceptions in the whole repository are the single-cell-type bonus models:
+on the regenerated 5-seed ensembles, tcell 0.204 and hepa 0.114 of 5.00, mtubes still 0.00.
+
+**And the reason is a threshold, not the models.** `R_hi` was computed on the benchmark
+actives, which are tighter than the training actives. The constant-kappa RMSE on *training*
+actives is 0.661 / 0.768 / 0.435 against `R_hi` 0.491 / 0.698 / 0.386, so on our proxy a
+model must beat the constant predictor by 26% / 9% / 11% before block 3 pays anything at
+all — rho among actives of at least 0.67 / 0.44 / 0.45. The bonus lane reaches 0.244 /
+0.478 / 0.503 and therefore clears the bar for two cell types of three. **Our training
+proxy understates block 3 for every branch**, and the shipped model's 0.00 is partly this
+artifact and partly a calibration scale shared across three cell types, which is by
+construction wrong for each of them.
 
 **Branch G carries almost no myotube-specific signal.** Its predicted myotube column
 correlates better with the true T-cell column (+0.552) than with the true myotube column
@@ -209,9 +219,28 @@ degrades to 53% of the cluster score, as an honest model should — not a proof.
 **The bonus specialist gains do not transfer reliably across families.** On cluster CV,
 the single-cell models gain +0.23 / +0.45 / +0.11 bonus points for mtubes / tcell / hepa
 over the main model (seeds 42–46). On family CV, those differences are −0.16 / +0.00 /
-+0.08. The tcell family calibration is unstable because a held-out Picornaviridae fold
-leaves only three training actives; one seed's active RMSE reaches 534.664. This branch
-must not be presented as a general improvement without both protocols.
++0.08. This branch must not be presented as a general improvement without both protocols.
+
+**For myotubes and T cells the family protocol is not a weak test — it is no test.**
+Measured 19.12 on the fold file itself: 204 of 207 myotube actives and 297 of 300 T-cell
+actives are Picornaviridae, which under the `family` split is fold 0 in its entirety. So
+fold 0 asks the model to recognise a phenotype in 204 rows having seen **three** examples,
+and folds 1–4 contain 0, 1, 2 and 0 actives respectively — nothing to score, and blocks 2
+and 3 see actives only. The control that settles it: the **main branch's own column, on
+the same folds with the same calibration, scores 0.45 and 0.00 out of 9**, collapsing
+together with the specialist. Hepatocytes, whose actives spread across families, keep 81%
+of their cluster score. Quote the mtubes and tcell family figures as *unmeasurable*, never
+as the model's ability.
+
+**A near-empty calibration fold produced a confident wrong answer, and only an independent
+validator caught it.** The bonus calibration scale is `rho·R_hi / sd` over the other folds'
+actives; with three actives outside fold 0, `sd` collapsed, the scale exploded, and 706
+rows came out at ±500 log2 — the tcell family matrix correlated with the truth at **−0.54**.
+It cost nothing in points, because the blocks were zero either way, but a matrix that is
+confidently backwards is exactly what would poison a blend. Fixed with a minimum-actives
+guard and a spread cap; the cluster numbers are byte-identical after the fix, which is how
+we know the guards are inert where there is data. The general lesson for the deck: **our
+own scores never flagged this. A separate checker did.**
 
 **Our tcell activity ranking is anti-correlated with the truth once families are
 disjoint.** Under the `family` protocol, ρ among the true actives for tcell is **−0.266**
@@ -237,6 +266,41 @@ that would have motivated them came back negative.
 only under torch 2.8.0 + transformers 5.27.1 with `kernels` uninstalled: torch ≥ 2.16 drops
 `torch.jit.script`, which it calls at import time, and transformers < 5 lacks
 `transformers.initialization`. Both fail at import. Anyone reproducing this needs the pin.
+
+**Fine-tuning the RNA model helped, but only on the protocol that matters, and it never
+reached the submission.** Lane M4 fine-tuned RNA-FM end to end on the A100 (top 4 of 12
+layers unfrozen, learnable mix over all hidden states, per-cell standardized loss,
+checkpoint selection on the competition blocks rather than MSE). It scores 28.63 `cluster` /
+17.37 `family` against branch A's 35.84 / 19.05 — **worse standalone on both** — yet it
+retains **61 %** of its cluster score across the family split where branch A retains 53 %,
+and it is the only artefact whose block 2 is *higher* under the strict protocol
+(3.16 against 2.83). Blended into branch A it is worth **+1.78 on `family` and −0.06 on
+`cluster`**. Two honest qualifications: it was run at **one seed**, so it does not meet our
+own rule 6 (mean ± std), and the correct comparison is not against branch A alone but
+against branch A plus *frozen* embeddings (19.64 `family`), which leaves the fine-tuning
+worth **+1.19** for a GPU night. Full account: `harness/ml/07-m4-rnafm-finetune.md`.
+
+**We lost the GPU to a tooling failure, not to a modelling one.** At 23:13 the channel
+driving the Colab notebook stopped executing cells — a cell containing only `print("ping")`
+hung for the full 1800-second limit, twice, having never run. Seeds 43 and 44 were never
+launched, and the ten 138 MB checkpoints stayed in Drive, unreachable from the repository.
+The consequence is concrete and worth stating in the deck: **this branch has a measured
+out-of-fold result and no weights**, and a model whose weights do not ship cannot score an
+unseen sequence, so it could not enter the submission whatever its numbers said. Checkpoint
+early and checkpoint *to somewhere you can actually fetch from* is the lesson; we did the
+first and not the second.
+
+**The 1024-position worry was real but did not bite.** Checked directly rather than
+assumed: `max_position_embeddings` is **1026**, and our longest sequence tokenizes to
+**1002** (1000 nt + BOS + EOS) — a 24-position margin, nothing truncated. It would bite
+silently on any benchmark sequence over 1024 nt, which is why the inference path asserts
+tokenized length instead of trusting it.
+
+**An unresolved licence, stated rather than quietly accepted.** `multimolecule`, which
+supplies the RNA-FM weights and tokenizer for both the frozen-embedding and the fine-tuned
+branch, is **AGPL-3.0**, and that propagates to a repository that ships it. We flagged this
+at the start of the lane and did not resolve it; it is a reason the clean fallback is
+branch A alone.
 
 ---
 
