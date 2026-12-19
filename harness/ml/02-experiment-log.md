@@ -245,6 +245,56 @@ block 3 is spelled out as projected. Always both protocols, never one.
 
 ---
 
+## 2026-12-20 02:05 — the honest-early-stopping baseline, and a correction I owe the team
+
+The recompute landed. Boosting rounds are now chosen on an inner 80/20 split of the training
+rows; before, every evaluator handed the held-out fold to `lgb.early_stopping` as its
+validation set, so the number of rounds was tuned on the data being scored.
+
+| protocol | outer-fold ES (what we published) | inner-fold ES (honest) | change |
+|---|---:|---:|---:|
+| `cluster` | 35.42 ± 0.11 | **34.36 ± 0.18** | **-1.06** |
+| `family` | 18.61 ± 0.46 | **16.87 ± 1.29** | **-1.74** |
+| `lofo` | 19.04 ± 0.52 | **17.27 ± 1.25** | **-1.77** |
+
+Per block under `cluster`: B1 13.32 -> 13.02, B2 5.76 -> 5.39, B4 16.35 -> 15.95. The loss is
+spread across all three rather than concentrated, which is what a mild, pervasive optimism
+looks like rather than one broken block.
+
+**The correction.** I told the team twice that seed variance is negligible — "±0.11 against a
+16-point protocol gap, so the variance lives in the protocol" — and used it to argue that
+multi-seed reporting is a formality here. Under honest early stopping that is **false on the
+strict protocols**: the spread tripled, to ±1.29 on `family` and ±1.25 on `lofo`, which is 7.6%
+of the family mean. Individual family seeds now run 15.27 to 18.80, a range of 3.5 points.
+
+Why: the leaky estimator pinned the round count to the fold being scored, which suppressed
+seed-to-seed movement as well as inflating the score. It was not merely optimistic, it was
+**artificially stable** — the worst combination, because a tight spread reads as a trustworthy
+measurement. Anyone comparing two architectures on one strict-protocol seed is now reading
+noise of about ±1.3, which is larger than most of the gains we have been chasing. Five seeds
+on `family` is no longer a formality; it is the minimum for a claim.
+
+My single-seed spot check in `work/cv/honest_es.py` pointed the right way but was imprecise:
+it predicted -0.59 and -2.60 against the measured -1.06 and -1.74. One seed was not enough to
+size the effect, which is the same lesson again.
+
+**Relative comparisons survive.** Branch G's gain, the embedding deltas, the length ablation
+and the circular block were all measured with the same procedure on both arms, so the bias
+largely cancels in the difference. What must be requoted is every absolute figure.
+
+Still carrying the leak, deliberately: `baseline.py`, `variant_g.py`, `length_check.py` (frozen
+lanes whose published figures are paired comparisons) and the teammates' `branch_circ_bpp.py`.
+Several team documents quote the superseded absolutes — `01-lanes-final-night.md`,
+`04-resume-after-loss.md`, `05-handoff-2245-antigravity.md`, `06-plateau-diagnosis.md`,
+`02-brief-s4-representation.md`. I have not edited other people's files; they need to know.
+
+what changed: `src/evaluate.py` selects rounds on an inner split; `--outer-es` reproduces the
+old behaviour for comparison.
+verdict: **34.36 / 16.87 / 17.27 are the baseline any new feature must beat**, and a strict-protocol
+claim needs five seeds.
+
+---
+
 ## 2026-12-20 00:35 — circular folding works, and I duplicated it badly before noticing
 
 A teammate had already shipped `src/circ_bpp_features.py` and `src/branch_circ_bpp.py`. I
