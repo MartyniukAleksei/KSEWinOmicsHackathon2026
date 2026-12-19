@@ -49,6 +49,8 @@ install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/xgboost/lib/libxgboost.d
 .venv/bin/python src/blend.py          # злиття A+G, бутстреп, калібрування
 .venv/bin/python src/block3.py         # проєкція блоку 3 за rho
 .venv/bin/python src/length_check.py   # діагностика залежності від довжини
+.venv/bin/python src/fit_final.py       # навчити начисто й записати ваги
+.venv/bin/python src/predict.py --self-test   # перевірка інференсу на вигаданих даних
 .venv/bin/python src/evaluate.py       # обидва CV-протоколи, 5 сідок
 ```
 
@@ -58,6 +60,24 @@ install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/xgboost/lib/libxgboost.d
 `evaluate.py` довгий: 2 протоколи × 5 сідок × 5 фолд × 3 типи клітин.
 
 ---
+
+## Як отримати сабміт
+
+Модель, яку ми здаємо, лежить у `artifacts/final/` — 9 бустерів LightGBM і
+`calibration.json`, разом 9.4 МБ. Ваги в репозиторії, перетренування для інференсу не треба.
+
+Коли організатори дадуть тестовий файл:
+
+```bash
+.venv/bin/python src/predict.py benchmark.csv submission_StayHard.csv
+```
+
+Скрипт рахує ознаки для тих послідовностей, які прийшли, ViennaRNA включно, тож на 430
+рядках це кілька хвилин. На виході перевіряється: порядок `guid` збережено, усі значення
+скінченні й строго додатні, і прогнози по типах клітин не однакові — інакше блок 4 нуль.
+
+Підібрані на CV константи: `lambda` 0.1, `nu_shared` 1.5, `nu_cell` 0.6, `s` 0.05.
+Кластерний протокол, seed 42: b1 13.41, b2 7.05, b4 16.34, b3 1.80 (проєкція), разом 38.60.
 
 ## Файли
 
@@ -70,6 +90,8 @@ install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/xgboost/lib/libxgboost.d
 | `src/baseline.py` | гілка A |
 | `src/variant_g.py` | гілка G: класифікатор + регресор на активних |
 | `src/blend.py` | злиття гілок, бутстреп, калібрування |
+| `src/fit_final.py` | тренування начисто й серіалізація ваг у `artifacts/final/` |
+| `src/predict.py` | **інференс**: submission-CSV на вході, заповнений CSV на виході |
 | `src/block3.py` | проєкція блоку 3 як функції rho |
 | `src/length_check.py` | діагностика довжини |
 | `src/evaluate.py` | обидва протоколи × сідки, у форматі журналу |

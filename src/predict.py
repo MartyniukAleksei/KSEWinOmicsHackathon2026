@@ -102,7 +102,7 @@ def load_model(art_dir: str = ART_DIR):
 
 
 def predict_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
-    """The composition from docs/ARCHITECTURE.md sections 3.1, 7.2 and 8."""
+    """The composition from harness/ml/03-heorhii-scoring-and-experiments.md (separation theorem, shared-scale calibration, branch G)."""
     cells = meta["cells"]
     reg_full, logit_p, y_act = {}, {}, {}
     for c in cells:
