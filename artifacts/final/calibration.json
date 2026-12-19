@@ -8,7 +8,7 @@
   "lambda": 0.1,
   "nu_shared": 1.5,
   "nu_cell": 0.6,
-  "s": 0.05,
+  "s": 0.2,
   "kappa": {
     "mtubes": 0.8518,
     "tcell": 1.0658,
