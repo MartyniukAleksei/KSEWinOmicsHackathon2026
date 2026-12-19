@@ -17,6 +17,10 @@ Extension datasets/
   extension_rnaseq/                              bulk RNA-seq profiles of the three cell types
 ```
 
+## Team workflow
+
+See [Colab MCP and CSV checks](harness/team/codex-colab.md) for Codex setup, a repeatable cloud smoke test, and how to hand off the result.
+
 ## Data
 
 ### Training set — `Data/WinOmicsHack_YP_IRES_train.tsv`

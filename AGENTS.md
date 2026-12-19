@@ -98,3 +98,4 @@ Optional bonus: a single-cell-type specialist model, same deliverables, up to 9 
 - Keep appending to `harness/presentation/limitations.md`; it feeds the presentation
   directly and is worth as many points as the entire block 3.
 - Validate any CSV you produce: row count, guid match, all values finite and `> 0`.
+- For the synthetic CSV smoke test and Colab handoff, see [harness/team/codex-colab.md](harness/team/codex-colab.md).
