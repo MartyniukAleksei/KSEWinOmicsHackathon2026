@@ -51,6 +51,8 @@ intact, so nothing is lost.
 
 ## Starting from scratch right now
 
+- [Перевірка CSV локально та в Colab](team/codex-colab.md) — запуск на вигаданих даних і передача результату між агентами.
+
 `AGENTS.md` at the repo root, then the first four sections of `common/01-case-brief.md`.
 Ten minutes, and enough to start writing code. Read `ml/01-architecture-research.md` before
 choosing a model, not before building the harness.
