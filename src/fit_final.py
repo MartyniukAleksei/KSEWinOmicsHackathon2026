@@ -247,6 +247,31 @@ def tune(oof: dict, df: pd.DataFrame, truth: pd.DataFrame, rows=None):
     return best
 
 
+def measured_block3(y: dict, df: pd.DataFrame):
+    """Block 3 scored directly, with no analytic step anywhere in it.
+
+    This is the only block-3 number that is a measurement. It reads 0.00 on
+    every full branch we have, because the leaflet defines R_hi on the BENCHMARK
+    actives and the training actives are more dispersed than that by
+    construction, so even a perfect-amplitude prediction clips to zero points
+    here. That makes it useless for ranking branches and essential for
+    reporting: an analytic projection quoted as if it were measured is how a
+    38.13 that does not reproduce gets into a log.
+    """
+    per, tot = {}, 0.0
+    for c in CELLS:
+        yv = df[f"log2_{c}"].to_numpy(dtype=float)
+        m = np.isfinite(yv) & (yv > 0)
+        if not m.any():
+            per[c] = (float("nan"), 0.0)
+            continue
+        rmse = float(np.sqrt(np.mean((y[c][m] - yv[m]) ** 2)))
+        p = block3_points(rmse, R_HI[c])
+        per[c] = (rmse, p)
+        tot += p
+    return tot, per
+
+
 def projected_block3(y: dict, df: pd.DataFrame, rho: dict):
     """Projected block 3 for a prediction of a given amplitude and rho.
 
@@ -392,28 +417,37 @@ def main() -> None:
         # Block 3 is the one block the calibration scale moves, and each
         # protocol has its own rho, so it is projected per protocol. Blocks 1,
         # 2 and 4 are rank-based and identical at every s.
-        b3_at_s, _ = projected_block3(calibrate(y, pi, S_SHARED), df, rho)
+        cal = calibrate(y, pi, S_SHARED)
+        b3_at_s, _ = projected_block3(cal, df, rho)
+        b3_meas, _ = measured_block3(cal, df)
+        base = r["block1"] + r["block2"] + r["block4"]
         report[proto] = {
             "n_folds": len(folds[proto]),
-            "block1": round(r["block1"], 3), "block2": round(r["block2"], 3),
-            "block4": round(r["block4"], 3),
-            "block3_ceiling": round(b3_ceiling, 3),
-            "block3_at_s": round(b3_at_s, 3),
-            "total_at_ceiling": round(total, 3),
-            "total_at_s": round(r["block1"] + r["block2"] + r["block4"]
-                                + b3_at_s, 3),
+            "block1_measured": round(r["block1"], 3),
+            "block2_measured": round(r["block2"], 3),
+            "block4_measured": round(r["block4"], 3),
+            "block3_measured": round(b3_meas, 3),
+            "block3_projected_at_s": round(b3_at_s, 3),
+            "block3_projected_ceiling": round(b3_ceiling, 3),
+            "total_measured": round(base + b3_meas, 3),
+            "total_with_projected_b3": round(base + b3_at_s, 3),
             "rho_actives": {c: round(v, 4) for c, v in rho.items()},
         }
-        print(f"\n  {proto:8s} b1={r['block1']:6.2f}  b2={r['block2']:5.2f}  "
-              f"b4={r['block4']:6.2f}   b3@s={b3_at_s:5.2f} (ceiling "
-              f"{b3_ceiling:5.2f})   total={report[proto]['total_at_s']:6.2f} / 75")
+        q = report[proto]
+        print(f"\n  {proto:8s} measured   b1={r['block1']:6.2f}  "
+              f"b2={r['block2']:5.2f}  b3={b3_meas:5.2f}  b4={r['block4']:6.2f}"
+              f"   total={q['total_measured']:6.2f} / 75")
+        print(f"  {'':8s} projected  b3={b3_at_s:5.2f} at s={S_SHARED} "
+              f"(ceiling {b3_ceiling:5.2f})"
+              f"   total={q['total_with_projected_b3']:6.2f} / 75")
         print(f"  {'':8s} rho on actives: " + "  ".join(
             f"{c}={v:.3f}" for c, v in rho.items()))
         if proto == TUNE_ON:
             mean_g, y_tuned = mg, y
-    gap = (report[TUNE_ON]["total_at_ceiling"]
-           - report["family"]["total_at_ceiling"])
-    print(f"\n  generalisation gap cluster -> family: {gap:+.2f} points")
+    gap = (report[TUNE_ON]["total_measured"]
+           - report["family"]["total_measured"])
+    print(f"\n  generalisation gap cluster -> family: {gap:+.2f} points "
+          f"(measured blocks only)")
 
     print("\n" + "=" * 72)
     print("NESTED CHECK — are the constants fitted on the data they are scored on")
