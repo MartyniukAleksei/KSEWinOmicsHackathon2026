@@ -248,6 +248,12 @@ def _make_rnafm(**spec):
     return make_branch(**spec)
 
 
+@register_branch("cnnpre")
+def _make_cnnpre(**spec):
+    from branch_cnnpre import make_branch  # torch stays out of this module
+    return make_branch(**spec)
+
+
 def load_specs(path: str | None = None) -> list[dict]:
     """Branch specs, from JSON if present, else the LightGBM-only default.
 

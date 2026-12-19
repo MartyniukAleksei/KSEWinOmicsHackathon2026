@@ -23,3 +23,5 @@ artifacts/*
 !artifacts/folds.npz
 # Shipped model: predict.py cannot run without these.
 !artifacts/final/
+!artifacts/cnnpre/
+artifacts/cnnpre/punp_infer_*.npy
