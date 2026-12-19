@@ -15,7 +15,7 @@ examples of.
 
 ---
 
-## 2026-12-19 22:4x — the shipped model on both protocols, and the nested check
+## 2026-12-19 20:28 — the shipped model on both protocols, and the nested check
 
 The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice**, on the
 `cluster` folds and on the `family` folds of `artifacts/folds.npz`. Constants fitted on the

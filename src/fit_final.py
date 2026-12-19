@@ -389,17 +389,24 @@ def main() -> None:
         y, mg = compose(oof[proto], lam, nu_shared, nu_cell)
         r, b3_ceiling, total = projected_total(df, y, truth)
         rho = rho_act(df, y)
+        # Block 3 is the one block the calibration scale moves, and each
+        # protocol has its own rho, so it is projected per protocol. Blocks 1,
+        # 2 and 4 are rank-based and identical at every s.
+        b3_at_s, _ = projected_block3(calibrate(y, pi, S_SHARED), df, rho)
         report[proto] = {
             "n_folds": len(folds[proto]),
             "block1": round(r["block1"], 3), "block2": round(r["block2"], 3),
             "block4": round(r["block4"], 3),
             "block3_ceiling": round(b3_ceiling, 3),
+            "block3_at_s": round(b3_at_s, 3),
             "total_at_ceiling": round(total, 3),
+            "total_at_s": round(r["block1"] + r["block2"] + r["block4"]
+                                + b3_at_s, 3),
             "rho_actives": {c: round(v, 4) for c, v in rho.items()},
         }
         print(f"\n  {proto:8s} b1={r['block1']:6.2f}  b2={r['block2']:5.2f}  "
-              f"b4={r['block4']:6.2f}   b3 ceiling={b3_ceiling:5.2f}   "
-              f"total<={total:6.2f} / 75")
+              f"b4={r['block4']:6.2f}   b3@s={b3_at_s:5.2f} (ceiling "
+              f"{b3_ceiling:5.2f})   total={report[proto]['total_at_s']:6.2f} / 75")
         print(f"  {'':8s} rho on actives: " + "  ".join(
             f"{c}={v:.3f}" for c, v in rho.items()))
         if proto == TUNE_ON:
@@ -497,11 +504,13 @@ def main() -> None:
     print("=" * 72)
     for proto in PROTOCOLS:
         q = report[proto]
-        at_s = q["block1"] + q["block2"] + q["block4"] + b3s
         print(f"  {proto + '-CV':12s} B1 {q['block1']:6.2f}  B2 {q['block2']:5.2f}"
-              f"  B3 {b3s:5.2f}  B4 {q['block4']:6.2f}   total {at_s:6.2f} / 75")
-    print(f"  block 3 is projected at the chosen s, not measured; its ceiling at "
-          f"this rho is {report[TUNE_ON]['block3_ceiling']:.2f}")
+              f"  B3 {q['block3_at_s']:5.2f}  B4 {q['block4']:6.2f}   "
+              f"total {q['total_at_s']:6.2f} / 75")
+    print(f"  block 3 is projected at s = {S_SHARED}, not measured, and per "
+          f"protocol: each has its own rho.")
+    print(f"  its ceiling at the {TUNE_ON} rho is "
+          f"{report[TUNE_ON]['block3_ceiling']:.2f}")
     print(f"  constants (lambda {lam}, nu_sh {nu_shared}, nu_cell {nu_cell}) were "
           f"fitted on {TUNE_ON}-CV;")
     print(f"  refitting them per fold costs {bm:+.2f} points, so read the "

@@ -125,7 +125,7 @@ limitation of block 4 as much as of block 2.
 
 **Our blend weights were tuned on the data they are scored on — and we measured what that
 costs: +0.09 points.** The +1.02 gain from adding branch G was chosen on the same
-out-of-fold matrix used to report the result, so we ran the nested protocol (19.12, 22:4x).
+out-of-fold matrix used to report the result, so we ran the nested protocol (19.12, 20:28).
 Scoring each cluster fold with constants fitted on the other four, against the same fold
 with constants fitted on all five: 38.62 ± 1.72 against 38.71 ± 1.70, a paired optimism of
 **+0.09 ± 0.14** on a 38-point number. Both `nu` come out identical in all five folds;
@@ -187,6 +187,13 @@ and tests the behavioural half (Spearman against truth below 0.95, where in-samp
 reads 0.98+). Neither inspects the training procedure. Our defence against a leaked
 `family` / `cluster` / `log2_*` / `active_*` feature is that the family-disjoint score
 degrades to 53% of the cluster score, as an honest model should — not a proof.
+
+**The bonus specialist gains do not transfer reliably across families.** On cluster CV,
+the single-cell models gain +0.23 / +0.45 / +0.11 bonus points for mtubes / tcell / hepa
+over the main model (seeds 42–46). On family CV, those differences are −0.16 / +0.00 /
++0.08. The tcell family calibration is unstable because a held-out Picornaviridae fold
+leaves only three training actives; one seed's active RMSE reaches 534.664. This branch
+must not be presented as a general improvement without both protocols.
 
 ---
 

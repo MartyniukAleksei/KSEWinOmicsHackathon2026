@@ -2152,7 +2152,9 @@
       "block2": 7.048,
       "block4": 16.344,
       "block3_ceiling": 1.8,
+      "block3_at_s": 1.497,
       "total_at_ceiling": 38.599,
+      "total_at_s": 38.296,
       "rho_actives": {
         "mtubes": 0.2482,
         "tcell": 0.4143,
@@ -2165,14 +2167,16 @@
       "block2": 2.862,
       "block4": 9.301,
       "block3_ceiling": 0.64,
+      "block3_at_s": 0.555,
       "total_at_ceiling": 17.287,
+      "total_at_s": 17.202,
       "rho_actives": {
         "mtubes": 0.0756,
         "tcell": -0.2586,
         "hepa": 0.4014
       }
     },
-    "block3_at_chosen_s": 1.549,
+    "block3_at_chosen_s": 1.497,
     "nested": {
       "protocol": "cluster",
       "per_fold_constants": [
