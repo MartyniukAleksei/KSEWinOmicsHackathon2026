@@ -468,8 +468,16 @@ def main() -> None:
     s = S_SHARED
     rho_t = rho_act(df, y_tuned)
     b3s, per = projected_block3(calibrate(y_tuned, pi, s), df, rho_t)
-    print(f"  block 3 projected {b3s:.2f} / 15 at this amplitude, "
-          f"ceiling {report[TUNE_ON]['block3_ceiling']:.2f}")
+    b3m, perm = measured_block3(calibrate(y_tuned, pi, s), df)
+    print(f"  block 3 PROJECTED {b3s:.2f} / 15 at this amplitude, ceiling "
+          f"{report[TUNE_ON]['block3_projected_ceiling']:.2f}")
+    print(f"  block 3 MEASURED  {b3m:.2f} / 15 — RMSE on training actives "
+          + "  ".join(f"{c}={perm[c][0]:.3f}" for c in CELLS))
+    print(f"    against the leaflet R_hi " + "  ".join(
+        f"{c}={R_HI[c]:.3f}" for c in CELLS)
+        + ": train actives are more dispersed than the benchmark, so the")
+    print(f"    measured number clips to zero at every amplitude and cannot "
+          f"rank anything. Quote it anyway.")
     print(f"  target amplitude rho*R_hi: " + "  ".join(
         f"{c}={rho_t[c] * R_HI[c]:.3f}" for c in CELLS))
     print(f"  delivered sd(pred|actives): " + "  ".join(
@@ -482,8 +490,10 @@ def main() -> None:
         stale = sum(block3_points(rmse_at(v, R_HI[c]), R_HI[c])
                     for c, v in rho_act(df, cal).items())
         live, _ = projected_block3(cal, df, rho_t)
-        print(f"    s={sv:<6} rmse_at(rho) path={stale:5.2f} (flat by "
-              f"construction)   amplitude-aware={live:5.2f}")
+        meas, _ = measured_block3(cal, df)
+        print(f"    s={sv:<6} rmse_at(rho)={stale:5.2f} (flat by construction)"
+              f"   measured={meas:5.2f} (degenerate)"
+              f"   amplitude-aware={live:5.2f}")
 
     print("\nRefitting on all measured rows ...")
     sizes = refit(X, df, rounds[TUNE_ON], len(folds[TUNE_ON]))
@@ -503,7 +513,8 @@ def main() -> None:
         "tuned_on": TUNE_ON,
         "cv": {
             **{proto: report[proto] for proto in PROTOCOLS},
-            "block3_at_chosen_s": round(b3s, 3),
+            "block3_note": ("block3_measured is scored; block3_projected_* is "
+                            "analytic from rho and is NOT a measurement"),
             "nested": {
                 "protocol": TUNE_ON,
                 "per_fold_constants": [round(v, 3) for v in nest["nested"]],
@@ -536,15 +547,28 @@ def main() -> None:
     print("\n" + "=" * 72)
     print("SUMMARY — every number below is seed 42, one seed, this model")
     print("=" * 72)
+    print("  MEASURED — every block scored, nothing projected. Quote this one.")
     for proto in PROTOCOLS:
         q = report[proto]
-        print(f"  {proto + '-CV':12s} B1 {q['block1']:6.2f}  B2 {q['block2']:5.2f}"
-              f"  B3 {q['block3_at_s']:5.2f}  B4 {q['block4']:6.2f}   "
-              f"total {q['total_at_s']:6.2f} / 75")
-    print(f"  block 3 is projected at s = {S_SHARED}, not measured, and per "
-          f"protocol: each has its own rho.")
-    print(f"  its ceiling at the {TUNE_ON} rho is "
-          f"{report[TUNE_ON]['block3_ceiling']:.2f}")
+        print(f"    {proto + '-CV':12s} B1 {q['block1_measured']:6.2f}  "
+              f"B2 {q['block2_measured']:5.2f}  B3 {q['block3_measured']:5.2f}"
+              f"  B4 {q['block4_measured']:6.2f}   "
+              f"total {q['total_measured']:6.2f} / 75")
+    print(f"\n  WITH BLOCK 3 PROJECTED at s = {S_SHARED} — analytic, from rho, "
+          f"per protocol. NOT a measurement.")
+    for proto in PROTOCOLS:
+        q = report[proto]
+        print(f"    {proto + '-CV':12s} B1 {q['block1_measured']:6.2f}  "
+              f"B2 {q['block2_measured']:5.2f}  "
+              f"B3 {q['block3_projected_at_s']:5.2f}* "
+              f"B4 {q['block4_measured']:6.2f}   "
+              f"total {q['total_with_projected_b3']:6.2f} / 75")
+    print(f"  * measured block 3 is 0.00 on every full branch we have, because "
+          f"the leaflet R_hi is")
+    print(f"    defined on benchmark actives and training actives are more "
+          f"dispersed. The projection")
+    print(f"    is the honest estimate; the measurement is the honest floor. "
+          f"Never quote one as the other.")
     print(f"  constants (lambda {lam}, nu_sh {nu_shared}, nu_cell {nu_cell}) were "
           f"fitted on {TUNE_ON}-CV;")
     print(f"  refitting them per fold costs {bm:+.2f} points, so read the "

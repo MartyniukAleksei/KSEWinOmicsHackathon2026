@@ -21,15 +21,34 @@ The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice*
 `cluster` folds and on the `family` folds of `artifacts/folds.npz`. Constants fitted on the
 cluster out-of-fold matrix only; the family protocol is measured and never tuned against.
 
+**Measured — every block scored, nothing projected. This is the quotable pair.**
+
+```
+cluster-CV:  B1 13.41  B2  7.05  B3  0.00  B4 16.34  total 36.80  (1 seed, 42)
+family-CV:   B1  4.48  B2  2.86  B3  0.00  B4  9.30  total 16.65  (1 seed, 42)
+```
+
+**With block 3 projected analytically at `s = 0.20` — NOT a measurement.**
+
 ```
 cluster-CV:  B1 13.41  B2  7.05  B3  1.50*  B4 16.34  total 38.30  (1 seed, 42)
 family-CV:   B1  4.48  B2  2.86  B3  0.56*  B4  9.30  total 17.20  (1 seed, 42)
 ```
-`*` projected analytically at `s = 0.20`; see the calibration section below. At the
-amplitude that would be optimal for the measured rho the ceiling is 1.80 and 0.64.
+`*` analytic from rho, per protocol; ceilings 1.80 and 0.64.
 
-**Generalisation gap 21.1 points** — larger than branch A's 16.35, because the blend's
-extra terms are themselves cluster-fitted. rho on actives:
+**Measured block 3 is 0.00, and it is 0.00 for every full branch we have.** The leaflet
+defines `R_hi` on the *benchmark* actives; the training actives are more dispersed than
+that by construction, so the scored number clips to zero at every amplitude. It cannot
+rank branches — and it must still be the number we quote, because this is precisely where
+the log has already lied to us once: the logged 38.13 does not reproduce (`check_oof.py`
+makes `oof_best.npy` 36.45), and the missing 1.68 **is** an analytically projected block 3
+written down as if it had been measured. `src/fit_final.py` now prints both, labelled, and
+`calibration.proposed.json` carries `block3_measured` and `block3_projected_*` as separate
+keys with a note between them. Two different kinds of number may not look alike.
+
+**Generalisation gap 20.2 points measured** (21.1 with block 3 projected) — larger than
+branch A's 16.35, because the blend's extra terms are themselves cluster-fitted.
+rho on actives:
 
 | | mtubes | tcell | hepa |
 |---|---:|---:|---:|
@@ -114,6 +133,9 @@ point**, on either protocol:
 | 0.25 | 38.35 | 17.25 |
 | 0.26 | 38.36 | 17.26 |
 
+(Totals in this table carry the projected block 3. Measured, every row is 36.80 and 16.65 —
+`s` cannot move a number that is clipped to zero.)
+
 The cluster rho would prefer ~0.26 and the family rho would prefer ~0.05; 0.20 is the
 compromise that does not bet on which the benchmark resembles, and the whole range is worth
 less than a quarter point. **Take 0.20 and stop thinking about it.**
@@ -122,8 +144,10 @@ what changed: `main()` in `src/fit_final.py` now runs the CV pass on both protoc
 reports both, and runs the nested check; `s` became analytic. Weights refitted on the
 shared folds — 9 boosters, 9.4 MB, `artifacts/final/`. `predict.py --self-test` passes,
 two runs byte-identical. The metadata went to `artifacts/final/calibration.proposed.json`;
-`calibration.json` is merged by hand, because more than one lane writes it.
-verdict: **keep.** Quote 38.30 / 17.20, and quote both.
+`calibration.json` is merged by hand, because more than one lane writes it. Block 3 is now
+printed twice, labelled MEASURED and PROJECTED, everywhere it appears.
+verdict: **keep.** Quote **36.80 / 16.65 measured**, or 38.30 / 17.20 if the projected
+block 3 is spelled out as projected. Always both protocols, never one.
 
 ---
 
