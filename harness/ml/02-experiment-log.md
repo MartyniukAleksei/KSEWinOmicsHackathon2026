@@ -98,6 +98,26 @@ so until this entry the shipped weights were not the configuration any logged nu
 referred to. `objective` is now a parameter of both the CV and the fit, defaulting to
 `b1b2b3`.
 
+### 2b. There is no block-to-block trade to make in the bonus, and that is structural
+
+Asked directly: is it worth giving up block 1 or 2 to buy block 3? **No trade exists.**
+Blocks 1 and 2 are rank statistics -- average precision and Spearman -- so they are
+invariant under any strictly increasing affine map of the prediction. Block 3 is the only
+one that reads absolute values. In the main task the amplitude is pinned down because
+block 4 scores the range across cell types; **the bonus has no block 4**. So the scale is a
+free parameter: it can be set to whatever maximises block 3 and blocks 1 and 2 do not move
+by a single point.
+
+This is why the mix objective mattered and a "trade-off search" would not have. The mix
+weights `t` and `l` change the *ordering*, which is the one thing all three blocks share;
+the scale does not. Two consequences worth keeping:
+
+1. Any proposal of the form "sacrifice ranking to fit the magnitudes better" is confused on
+   this task. Magnitudes are already free.
+2. With the scale free and the calibration measured as optimal (next section), **block 3 is
+   a deterministic function of rho alone**. Raising it means raising rho. There is no
+   second lever.
+
 ### 3. The calibration has nothing left in it
 
 Measured, not assumed: our RMSE among train actives is 0.3789 against **0.3784** for a
