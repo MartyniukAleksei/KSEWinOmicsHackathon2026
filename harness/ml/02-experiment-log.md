@@ -127,6 +127,94 @@ verdict: **keep.** Quote 38.30 / 17.20, and quote both.
 
 ---
 
+## 2026-12-19 22:48 — a third of the blend gain was selection optimism
+
+`nu_shared` and `nu_cell` were chosen by sweeping them on the same out-of-fold matrix the
+result was read off. Two free scalars and a noisy objective: some of the +0.62 could be the
+sweep fitting fold noise. Measured it instead of assuming. `work/cv/nested_blend.py`.
+
+Nested selection: for each outer cluster fold the pair is chosen on the other four folds
+only and applied to the held-out rows, then the assembled full-length vector is scored once,
+so no row is ever scored under a pair that saw it. Nothing is retrained — the branch OOF
+matrices are fixed inputs and only the two scalars are re-selected.
+
+```
+branch A alone                   35.833   (blocks 1 + 2 + 4)
+selected and scored on all rows  36.452   gain +0.620   <- what we published
+nested selection                 36.219   gain +0.386   <- honest
+                                          optimism +0.234
+```
+
+**The gain is real but 38% smaller than claimed.** Per-fold picks were (1.0, 0.4) three
+times, (1.0, 0.5) once and (0.7, 0.3) once — stable enough that the optimism is modest
+rather than ruinous, but they do disagree, which is the signature of a noisy objective.
+
+Also checked the shipped weights, `nu = (1.5, 0.6)`, against the sweep optimum `(1.0, 0.4)`:
+36.283 against 36.452 on our matrices. Within noise, and the comparison is approximate
+anyway because `oof_variantG` was computed at `lambda = 0.3` while the shipped model uses
+0.1, so its `g` is not exactly ours. **Not worth changing** — the honest reading is that any
+pair in this neighbourhood performs the same and precision here is false.
+
+Scope: cluster protocol only. The family-disjoint version needs branch G's OOF under that
+protocol, which does not exist yet.
+
+The block-3 scale is not implicated. It is derived from rho and R_hi rather than swept, so
+it has nothing to leak.
+
+what changed: nothing in the pipeline. A measurement of what an earlier number was worth.
+verdict: **quote +0.386, not +0.62.** Corrected in `presentation/limitations.md`.
+
+---
+
+## 2026-12-19 22:05 — calibration scale raised from 0.05 to 0.20
+
+Acted on the entry below. `artifacts/final/calibration.json`, one line, `s: 0.05 -> 0.2`.
+Nothing else in the pipeline changed.
+
+The scale is derived, not tuned, because the training proxy cannot measure block 3 — on
+train, constant kappa already scores worse than `R_hi`, so every candidate scores 0.000
+there and a sweep picks arbitrarily. That is how 0.05 was chosen in the first place.
+
+`predict.py` applies `out = kappa_c + s * (y_c - centre_c)`, so `s` scales the amplitude
+linearly and the target follows from the coupling identity: the amplitude that minimises
+RMSE among actives is `rho * R_hi`, since the leaflet defines `R_hi` as the constant-kappa
+error on the benchmark actives, i.e. the spread of the truth there. Measured out of fold,
+`std(y | true active)` is 1.349 / 1.470 / 0.753, so the per-cell optima are s = 0.090 /
+0.197 / 0.263. Per-cell scales are not available to us — they break block 4 — so the
+question is which single shared `s` is best.
+
+**Checked against both ends of the rho uncertainty**, since the benchmark's rho is unknown
+and our two protocols disagree by a factor of two. Optimistic: the shipped model's own
+cluster-CV rho, 0.248 / 0.414 / 0.512. Pessimistic: branch A under the family-disjoint
+protocol, 0.012 / 0.000 / 0.393 — under that protocol the model has essentially no ranking
+power among actives outside hepatocytes.
+
+| shared s | block 3, optimistic rho | block 3, pessimistic rho |
+|---:|---:|---:|
+| 0.05 (as shipped) | 0.75 | 0.25 |
+| 0.10 | 1.24 | 0.44 |
+| **0.20 (chosen)** | **1.53** | **0.60** |
+| 0.23 (optimistic optimum) | 1.56 | 0.58 |
+| 0.30 | 1.41 | 0.45 |
+
+0.20 is the maximin choice and **beats 0.05 under both regimes**, so this is not a bet on
+which protocol the benchmark resembles. The curve is flat between 0.14 and 0.26, so the
+exact value matters little; being at 0.05 mattered a lot.
+
+Verified on the 200-sequence probe through the real inference path: blocks 1, 2 and 4 come
+out identical to three decimals (20.472 / 17.065 / 20.781), block 3 moves 1.063 -> 5.339.
+**Read that 5.339 as an upper bound, not a forecast** — those rows were in the training set,
+so rho there is 0.98 and favours a far larger amplitude than the benchmark will. The honest
+projection is the analytic one, +0.78 optimistic and +0.35 pessimistic. Output stays finite
+and strictly positive, guid order is preserved, and `predict.py --self-test` passes with a
+repeat run identical.
+
+what changed: `artifacts/final/calibration.json`, `s` only. Lane S1's file; previous value
+kept at `/private/tmp/.../calibration.json.bak` for this session only, and in git history.
+verdict: **taken.**
+
+---
+
 ## 2026-12-19 21:12 — the shipped model is over-compressed; a shared rescale is free
 
 Not a new model. Ran the shipped `src/predict.py` end to end on 200 real training
@@ -166,9 +254,10 @@ block 3:  0.53 / 15 as shipped  ->  1.05 / 15 at m = 4.25     gain +0.52
 The optimum is flat between m = 3.5 and m = 5 (1.01 to 1.05), so the exact value does not
 matter much; being at m = 1 does.
 
-what changed: nothing yet. One scalar in `artifacts/final/calibration.json`, lane S1's file.
-verdict: **worth taking — half a point for a one-line change, with blocks 1, 2 and 4
-provably unaffected.** The direction holds under every rho we have measured: the shipped
+what changed: nothing in this entry; acted on in the entry above, where the gain is
+re-derived out of fold and comes out larger (+0.78) than the +0.52 estimated here from the
+in-sample probe.
+verdict: **taken — see the entry above.** The direction holds under every rho we have measured: the shipped
 output is too compressed, never too wide. If the benchmark's rho turns out higher than our
 estimate, a larger m would be better still.
 

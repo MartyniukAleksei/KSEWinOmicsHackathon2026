@@ -153,6 +153,13 @@ poor on T cells out of family" but "we have not tested whether it can learn T ce
 all". If the benchmark's 430 sequences are family-disjoint from training, two of our three
 cell-type axes carry no signal we have demonstrated.
 
+**Independent check on branch A + G blend optimism (Heorhii, 19.12):** Nested selection on
+`nu_shared`, `nu_cell` alone gives **+0.386** against the **+0.620** the sweep claimed (38%
+smaller), with per-fold picks `(1.0, 0.4)` three times and `(1.0, 0.5)` / `(0.7, 0.3)` once
+each — confirming that precision in these scalars is false and the shipped `(1.5, 0.6)` sits
+within noise. The block-3 scale is no longer implicated: it is derived from `rho` and `R_hi`,
+not swept. Still open: the nested check covers the cluster protocol only.
+
 **Assay noise bounds what any model can reach.** In comparable MPRA work, models reach
 Spearman 0.14–0.28 against a replicate ceiling of 0.40. We do not know this assay's
 replicate ceiling — we asked and did not get the number.
