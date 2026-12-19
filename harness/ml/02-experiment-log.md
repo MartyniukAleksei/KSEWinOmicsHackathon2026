@@ -194,6 +194,83 @@ block 3 is spelled out as projected. Always both protocols, never one.
 
 ---
 
+## 2026-12-20 01:30 — an outside audit found a real leak in every score we have quoted
+
+A feature audit done in another tool ([`05-feature-audit-20261219.md`](05-feature-audit-20261219.md),
+script at `work/eda/feature_audit.py`) made three checkable claims. I reproduced its script and
+tested the two substantive ones myself. **All three hold.** This is the most useful external
+review we have had, and one of its findings invalidates numbers we have been quoting all night.
+
+### 1. Outer-fold early stopping — confirmed, and it inflated every score
+
+Every evaluator we wrote — `evaluate.py:50`, `baseline.py:57`, `variant_g.py:80`,
+`length_check.py:49` — passes the held-out fold as LightGBM's `valid_sets`. So
+`best_iteration` is chosen by watching the labels that same fold then contributes to the OOF
+matrix. Selection on the test set, in the one place nobody looked.
+
+Measured with round selection moved to an inner 80/20 split of each outer fold's *training*
+rows, same features, same folds, same seed (`work/cv/honest_es.py`):
+
+| Protocol | outer-fold ES (quoted) | inner-fold ES (honest) | cost |
+|---|---:|---:|---:|
+| `cluster` | 35.22 | 34.63 | **-0.59** |
+| `family` | 18.78 | 16.18 | **-2.60** |
+
+The inflation is four times larger on the strict protocol, which fits: when folds are hard, a
+peek at the held-out labels buys more. **So the generalisation gap we measured is worse than
+reported, not better** — honest cluster to honest family is 34.63 to 16.18, a gap of 18.5
+rather than 16.4.
+
+The audit's own honest family figure was 14.71, below my 16.18; it used the next saved fold as
+the inner partition where I used a random 80/20 of training rows. Same direction, different
+magnitude, and the difference is the inner-split scheme. Neither is authoritative; both say
+several points.
+
+**Paired comparisons are less affected than absolute scores.** Branch G's gain, the embedding
+deltas and the length ablation were all measured under the same procedure on both arms, so
+the bias largely cancels in the difference. The absolute totals are what must be requoted.
+
+### 2. Pearson against Spearman in the coupling identity — confirmed, and operationally moot
+
+`RMSE(rho) = R_hi * sqrt(1 - rho^2)` comes from minimising `a^2 + R_hi^2 - 2*a*R_hi*corr`,
+and that `corr` is **Pearson**. I used the Spearman from block 2. The audit is right that
+these are not interchangeable, and they do differ here: on the blend, Spearman 0.261 / 0.401 /
+0.509 against Pearson 0.194 / 0.352 / 0.517.
+
+Recomputed the shared scale with Pearson throughout. The optimum moves from 0.23 to **0.22**,
+and the shipped 0.20 scores 1.37 against the optimum's 1.38:
+
+```
+s = 0.05 (old)  0.66 / 15      s = 0.20 (shipped)  1.37 / 15      s = 0.22 (optimum)  1.38 / 15
+```
+
+So the derivation used the wrong correlation and landed in the right place, because the two
+agree closely in this range and the curve is flat. **`s = 0.20` stands; the reasoning in the
+22:05 entry should be read as Pearson.** Worth fixing in the write-up, not in the model.
+
+### 3. `open_frac` is a duplicate in different units — confirmed exactly
+
+`paired_frac` counts non-dot characters, `open_frac` counts `(`. Every pair contributes one of
+each, so `open_frac` is exactly half of `paired_frac`: residual `max|paired_frac - 2*open_frac|`
+is **0** across all 1686 rows. It does not measure anything unpaired — `punp_mean` does. One of
+our 2117 fields carries no information and a misleading name. Not changing it tonight: column
+order is frozen for the shipped boosters, and the cost is one wasted feature, not a wrong
+number.
+
+### What reproduces
+
+Every descriptive figure in the audit reproduces exactly from its own script: 1686 rows all
+unique, lengths 300/619/1000, GC quartiles 0.229/0.420/0.485/0.509/0.673, Spearman(length, MFE)
+-0.867, Picornaviridae 706 rows at median 721 nt against Flaviviridae 104 at 385. Its warning
+is also fair: the structure cache is matched to the TSV **by row order only**, with no
+fingerprint, so a reordered input would silently pair the wrong structures.
+
+what changed: nothing in the pipeline. Three verified corrections to how we read our own numbers.
+verdict: **requote absolute scores as honest-ES figures, or carry the caveat.** The leak is in
+our code, not in the audit's reading of it.
+
+---
+
 ## 2026-12-20 00:20 — M-C reported: frozen RNA-FM says no on rho, yes on cross-family robustness
 
 Lane S4 step 1 is done and I verified its three load-bearing claims against our own scorer
