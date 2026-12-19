@@ -136,3 +136,79 @@ Colab бере доступні ресурси. У новому сеансі Cod
 
 Звіти в `work/colab/*.json` залишаються локальними. Для передачі прикріпіть JSON
 до повідомлення команді або збережіть його в погодженій спільній папці.
+
+## Перевірка A100 та облік компʼюту
+
+`torch.dot` вище доводить, що CUDA працює. Він не відповідає на питання, заради яких
+ми взагалі обговорюємо компʼют: яку картку виділили, скільки памʼяті реально доступно,
+чи не дросельований інстанс, чи збереться тут ViennaRNA і чи влізе енкодер на 1024
+позиції. На це відповідає [`gpu_probe.py`](../../src/winomics/gpu_probe.py).
+
+### Локальний запуск, щоб мати базу для порівняння
+
+```sh
+PYTHONPATH=src python3 -m winomics.gpu_probe --json work/colab/gpu-local.json
+```
+
+Без torch він коректно деградує: повідомляє `status: no_torch` і все одно міряє
+ViennaRNA. 19.12.2026 локально на 8 ядрах: згортання при медіанній довжині 3.19 с,
+проєкція повного проходу 11.2 хв проти реальних 14 хв виміряних раніше. Тобто
+проєкція відкалібрована і їй можна вірити на чужій машині.
+
+### Запуск через Colab MCP
+
+1. У тимчасовому блокноті виберіть **Runtime → Change runtime type → A100 GPU**.
+   Якщо A100 недоступна, візьміть те, що дають, і **запишіть у звіт, що саме**.
+2. **Перед запуском** відкрийте панель ресурсів і запишіть залишок компʼют-юнітів,
+   а також який Google-акаунт відкритий у профілі браузера. Бюджет розділений на два
+   акаунти, і з коду не видно, з якого списується.
+3. Згенеруйте вміст комірки тим самим способом, що й для `smoke.py`:
+
+   ```sh
+   python3 - <<'PY'
+   import base64
+   from pathlib import Path
+
+   payload = base64.b64encode(Path("src/winomics/gpu_probe.py").read_bytes()).decode()
+   print(f"""import base64, subprocess, sys
+   from pathlib import Path
+   from tempfile import TemporaryDirectory
+
+   with TemporaryDirectory(prefix="winomics-gpu-") as folder:
+       script = Path(folder) / "gpu_probe.py"
+       script.write_bytes(base64.b64decode({payload!r}))
+       result = subprocess.run(
+           [sys.executable, str(script), "--account", "ЗАПОВНІТЬ",
+            "--cu-before", "ЗАПОВНІТЬ"],
+           capture_output=True,
+           text=True,
+       )
+       print(result.stdout, end="")
+       print(result.stderr, end="", file=sys.stderr)
+   """)
+   PY
+   ```
+
+4. Запустіть комірку, **знову подивіться залишок** і допишіть `--cu-after` у звіт
+   вручну або перезапустіть комірку з обома значеннями.
+5. Збережіть JSON у `work/colab/gpu-a100-result.json`, звірте `source_sha256` з
+   `shasum -a 256 src/winomics/gpu_probe.py` і завершіть сесію через
+   **Runtime → Disconnect and delete runtime**.
+
+### Як читати результат
+
+| Поле | Що воно вирішує |
+| --- | --- |
+| `compute_capability` | 7.5 — це T4, 8.0 — A100, 8.9 — L4. Надійніше за назву. |
+| `bf16_supported` | На T4 його немає. Без bf16 донавчання великого енкодера значно дорожче. |
+| `throughput.bf16.tflops` | Різко нижче класу картки означає дросельований інстанс. Порівнюйте між запусками. |
+| `memory.usable_gib` | Скільки памʼяті реально наше, а не номінал. Контекст CUDA і процеси Colab беруть свою частку. |
+| `encoder_cost.projected_gib_full_depth_batch1` | Чи влізе RiNALMo-giga на 33 шари при 1024 позиціях. Це і є відповідь про найважчу гілку. |
+| `encoder_cost.per_sample_gib` | Який розмір батча ми можемо собі дозволити. |
+| `vienna.importable` | Colab має новіший Python, ніж ми закріпили. Якщо тут `false`, уся структурна частина ознак на Colab не поїде. |
+| `vienna.projected_full_pass_minutes` | Близько 14 хв означає, що структурний прохід тут по кишені. |
+| `budget.cu_spent` | Ставка CU за цю конфігурацію. Без неї планувати гілки неможливо. |
+
+Повторюйте цей запуск при кожній зміні типу прискорювача — ставка CU і доступна
+памʼять різняться між T4, L4 і A100 на порядок, і саме з цих чисел складається
+відповідь, які гілки влазять у 1200 CU.
