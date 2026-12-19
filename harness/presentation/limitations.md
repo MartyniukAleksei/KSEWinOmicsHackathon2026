@@ -123,20 +123,84 @@ against 292 enteroviruses, so there is too little content signal to learn and th
 leans on length instead. Since hepatocytes sit on two of the three block 4 pairs, this is a
 limitation of block 4 as much as of block 2.
 
-**Our blend weights were tuned on the data they are scored on — measured, and a third of
-the gain was optimism.** Nested selection, 19.12 22:48: choosing `nu` on four folds and
-scoring the fifth gives **+0.386** against the **+0.620** the sweep claimed. The gain
-survives, 38% smaller. Per-fold picks disagreed — (1.0, 0.4) three times, (1.0, 0.5) and
-(0.7, 0.3) once each — which is what a noisy objective looks like, and the shipped weights
-(1.5, 0.6) land within noise of the sweep optimum, so precision in these scalars is false.
-The cluster bootstrap (400 resamples, gain positive in 100%) tested stability, not
-generalisation, and we should have said so at the time rather than after measuring. The
-block-3 scale is no longer implicated: it is now derived from rho and R_hi, not swept.
-Still open: the nested check covers the cluster protocol only.
+**Our blend weights were tuned on the data they are scored on — and we measured what that
+costs: +0.09 points.** The +1.02 gain from adding branch G was chosen on the same
+out-of-fold matrix used to report the result, so we ran the nested protocol (19.12, 20:28).
+Scoring each cluster fold with constants fitted on the other four, against the same fold
+with constants fitted on all five: 38.62 ± 1.72 against 38.71 ± 1.70, a paired optimism of
+**+0.09 ± 0.14** on a 38-point number. Both `nu` come out identical in all five folds;
+only `lambda` moves, by one grid step. **This limitation is closed, and the closing is
+itself the point:** what makes our headline optimistic is the protocol, not the tuning —
+21 points against 0.09, a factor of 230. Anyone worrying about hyperparameter overfitting
+here is worrying about the wrong thing by two orders of magnitude.
+
+**The calibration scale was not fitted at all, because it could not be.** Block 3's
+training proxy is degenerate — the constant-kappa RMSE on train already exceeds the
+leaflet `R_hi`, so every candidate scale scores 0.000 — and the analytic reading through
+`rmse_at(rho)` is invariant under rescaling by construction. The shipped 0.05 came out of
+that flat sweep and was an arbitrary pick. The replacement, 0.20, is derived
+(`amplitude = rho · R_hi`, one shared value across cell types because per-cell scales cost
+more on block 4 than they buy on block 3), and the whole plausible range 0.14–0.26 is worth
+under a quarter of a point either way. We are declaring this a number we reasoned to, not
+one we measured.
+
+**Under a family-disjoint split our T-cell predictions are anticorrelated with the truth.**
+rho on actives goes +0.414 (cluster) → **−0.259** (family); myotubes go +0.248 → +0.076.
+Only hepatocytes survive, +0.512 → +0.401, and they survive because Flaviviridae sit on
+both sides of the split while Picornaviridae do not. Holding out Picornaviridae leaves
+**3** active T-cell sequences in training, so the honest statement is not "the model is
+poor on T cells out of family" but "we have not tested whether it can learn T cells at
+all". If the benchmark's 430 sequences are family-disjoint from training, two of our three
+cell-type axes carry no signal we have demonstrated.
+
+**Independent check on branch A + G blend optimism (Heorhii, 19.12):** Nested selection on
+`nu_shared`, `nu_cell` alone gives **+0.386** against the **+0.620** the sweep claimed (38%
+smaller), with per-fold picks `(1.0, 0.4)` three times and `(1.0, 0.5)` / `(0.7, 0.3)` once
+each — confirming that precision in these scalars is false and the shipped `(1.5, 0.6)` sits
+within noise. The block-3 scale is no longer implicated: it is derived from `rho` and `R_hi`,
+not swept. Still open: the nested check covers the cluster protocol only.
 
 **Assay noise bounds what any model can reach.** In comparable MPRA work, models reach
 Spearman 0.14–0.28 against a replicate ceiling of 0.40. We do not know this assay's
 replicate ceiling — we asked and did not get the number.
+
+## Validation process
+
+**Our best reported number, 38.13, is not fully measured.** Re-scored independently with
+`src/check_oof.py` on 19.12 at 20:19, the matrix behind it (`artifacts/oof_best.npy`) gives
+**36.45 / 75** on the cluster protocol. The missing 1.68 is block 3, projected analytically
+in the experiment log rather than produced by the scorer, which reads it as 0.00. The
+honest headline is 36.45 cluster / 18.61 family-disjoint.
+
+**Block 3 is effectively unscored by our three-cell models.** Every full-trio artifact we
+hold scores block 3 = 0.00, because the RMSE on actives never gets under the leaflet's
+`R_hi`. The only exception in the whole repository is the hepatocyte single-cell-type bonus
+model, at 0.15 of 5.00.
+
+**Branch G carries almost no myotube-specific signal.** Its predicted myotube column
+correlates better with the true T-cell column (+0.552) than with the true myotube column
+(+0.540). The two truths correlate +0.74, so this is not a scrambled matrix — it is a
+column that has learned the shared axis and not the cell type. It is consistent with
+branch G's block 4 collapsing to 10.21.
+
+**We cannot prove row order from an OOF file.** A `.npy` carries no guids, so for any
+matrix handed over without a guid sidecar the row order is only inferred — from the fact
+that a permuted matrix would not correlate with the truth at all. Every number in this deck
+rests on that inference for the branches that shipped no sidecar.
+
+**We cannot prove, from a matrix alone, that a model never saw its own row.** The validator
+proves the structural half (folds cover all 1686 rows exactly once, no gaps, no overlaps)
+and tests the behavioural half (Spearman against truth below 0.95, where in-sample fit
+reads 0.98+). Neither inspects the training procedure. Our defence against a leaked
+`family` / `cluster` / `log2_*` / `active_*` feature is that the family-disjoint score
+degrades to 53% of the cluster score, as an honest model should — not a proof.
+
+**The bonus specialist gains do not transfer reliably across families.** On cluster CV,
+the single-cell models gain +0.23 / +0.45 / +0.11 bonus points for mtubes / tcell / hepa
+over the main model (seeds 42–46). On family CV, those differences are −0.16 / +0.00 /
++0.08. The tcell family calibration is unstable because a held-out Picornaviridae fold
+leaves only three training actives; one seed's active RMSE reaches 534.664. This branch
+must not be presented as a general improvement without both protocols.
 
 ---
 
