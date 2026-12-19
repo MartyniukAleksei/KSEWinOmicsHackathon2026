@@ -15,6 +15,57 @@ examples of.
 
 ---
 
+## 2026-12-20 00:30 — M4, RNA-FM fine-tuned end to end, both protocols, ONE seed
+
+```
+cluster-CV:  B1 11.21  B2  4.10  B3  0.00  B4 13.32  total 28.63  (1 seed, PASS)
+family-CV:   B1  5.73  B2  3.16  B3  0.00  B4  8.47  total 17.37  (1 seed, WARN)
+```
+`artifacts/oof_rnafm_v2_{cluster,family}.npy`, verified with `src/check_oof.py`. Full
+account in [`07-m4-rnafm-finetune.md`](07-m4-rnafm-finetune.md), live state and Drive file
+ids in [`../../work/ft/STATE.md`](../../work/ft/STATE.md).
+
+what changed: `multimolecule/rnafm` fine-tuned on the A100 — top 4 of 12 layers unfrozen
+(`lr 3e-5`, head `5e-4`, cosine + 10 % warmup, 12 epochs, batch 8), learnable ScalarMix over
+all 13 hidden states, masked `[mean, max, attn, 5'-100, 3'-100]` pooling, per-cell
+standardized SmoothL1 + active BCE + in-batch Pearson, checkpoint selection on val
+`B1+B2+B4`. ~4.5 min a fold, ~45 min a seed. **Memory was never the constraint** — the
+LoRA-vs-full fork was resolved to full fine-tuning and 40 GB was never close.
+
+**Worse than branch A standalone on both protocols. Keep it anyway, for one reason:** it
+retains **61 %** across the family split against branch A's 53 %, and its `family` block 2
+is **3.16 against branch A's 2.83** — the only artefact here whose block 2 does not
+collapse when homology is removed. Block 2 is the ρ-on-actives axis behind 33 of 75 points.
+
+Blend into branch A's 5-seed mean, z-matched per column then mapped back onto A's own
+location and scale — the formula and the sweep are in `work/ft/blend_check.py`, which
+reproduces this table from `artifacts/`:
+
+| protocol | base | w=0.10 | w=0.30 | **w=0.40** | w=0.50 |
+|---|---:|---:|---:|---:|---:|
+| cluster | 35.84 | 35.78 | 35.22 | 34.73 | 34.10 |
+| family | 19.05 | 19.73 | 20.66 | **20.83** | 20.66 |
+
+**family +1.78, cluster −0.06.** A family-protocol instrument only; an earlier claim from
+this lane that the cluster blend was free (+0.01) was measured against a different base and
+does not hold against branch A's 5-seed mean. Corrected here.
+
+verdict: **keep for the family protocol, at one seed, with two caveats that must travel
+with the number.** (1) **One seed** — rule 6 is not met; seeds 43/44 were never run because
+the Colab execution channel stopped running cells at 23:13 (a bare `print("ping")` hung the
+full 1800 s twice, `execution_count` null afterwards). (2) **The weights are not in the
+repository** — ten 138 MB `model.pt` in Drive, too large for the connector, unreachable
+without a live runtime; so the branch has an OOF result and **no path into `predict.py`**.
+Measured against the honest alternative — branch A plus *frozen* RNA-FM embeddings, 19.64
+family — fine-tuning is worth **+1.19**, on CPU-free hardware with an AGPL dependency.
+`multimolecule` is AGPL-3.0 and that is still undecided.
+
+Also superseded here: M4 v1 (`oof_rnafm_{cluster,family}.npy`, 19.80 / 1.87 **FAIL**, family
+ρ negative on mtubes and tcell). **Do not ensemble v1.** The four fixes that bought +8.83
+cluster / +15.50 family are listed in the note.
+
+---
+
 ## 2026-12-19 23:45 — M5, the bonus single-cell specialists, both protocols
 
 Not the main model: the optional bonus, blocks 1-3 only, **3 points a block, 9 a cell**,
