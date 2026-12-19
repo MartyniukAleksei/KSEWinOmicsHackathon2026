@@ -27,6 +27,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from config import per_cell_weight
 from scoring import CELLS, KAPPA, R_HI, R_LO
 
 # Measured on variant A out-of-fold predictions (src/baseline.py).
@@ -39,7 +40,8 @@ def rmse_at(rho: float, r_hi: float, bias: float = 0.0) -> float:
 
 
 def block3_points(rmse: float, r_hi: float) -> float:
-    return 5.0 * float(min(max((r_hi - rmse) / (r_hi - R_LO), 0.0), 1.0))
+    return per_cell_weight("block3") * float(
+        min(max((r_hi - rmse) / (r_hi - R_LO), 0.0), 1.0))
 
 
 def calibrate(yhat: np.ndarray, rho: float, cell: str,
@@ -72,7 +74,8 @@ def main() -> None:
             row[c] = round(p, 2)
             tot += p
         row["block3"] = round(tot, 2)
-        row["block2"] = round(sum(6.0 * min(max(rho, 0.0), 1.0) for _ in CELLS), 2)
+        row["block2"] = round(
+            sum(per_cell_weight("block2") * min(max(rho, 0.0), 1.0) for _ in CELLS), 2)
         rows.append(row)
     print(pd.DataFrame(rows).to_string(index=False))
 

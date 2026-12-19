@@ -23,6 +23,12 @@ finds predictive, notes from the literature with citations.
    address it. Two candidate explanations to test and write up: per-cell-line normalization
    against a reference whose own activity differs by cell line, and cryptic promoter or
    splicing activity in the bicistronic construct, which is itself cell-type-specific.
+   **Partly answered, 19.12** — see [`01-heorhii-ires-type-tropism.md`](01-heorhii-ires-type-tropism.md). The contrast tracks IRES *class*, not tissue: the two
+   Flaviviridae genera carrying HCV-like type III IRES are active in zero of 43 sequences
+   in myotubes and T cells and in 46-71% of them in hepatocytes, while enteroviruses run
+   the other way. Liver tropism of HCV-like IRES *is* documented. So it is a flip between
+   virus classes, not a flip of one element across tissues, which is what the literature
+   calls rare. The normalization explanation remains live and unquantified.
 2. **IRES classes present in the training set** and which ITAFs each is known to need —
    this is what justifies per-cell-type heads rather than one model with offsets.
 3. **Whether a feature the model likes has a mechanism.** Poly-U and C/U-rich k-mers map

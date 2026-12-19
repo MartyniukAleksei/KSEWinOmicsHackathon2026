@@ -24,6 +24,12 @@ or a teammate starting cold gets up to speed by reading one directory.
   pros/cons, HuggingFace model IDs, frozen-embeddings vs fine-tuning evidence, concrete
   hyperparameters, seven practical traps, six gaps in the published literature.
   ~34 inline citations. **Snapshot, 19.12.**
+- `ml/02-experiment-log.md` — every run with both CV protocols and a seed count.
+  **Living document.**
+- `ml/03-heorhii-scoring-and-experiments.md` — scorer replica, the structure of the
+  scoring, the branch experiments, the length investigation. Snapshot, 19.12.
+- `biology/01-heorhii-ires-type-tropism.md` — evidence that the hepatocyte
+  anticorrelation is IRES class tropism rather than an artifact. Snapshot, 19.12.
 - `presentation/limitations.md` — seeded with what we already know. **Living document.**
 
 `common/01-case-brief.md` was exported from a Claude Doc; one architecture diagram did not

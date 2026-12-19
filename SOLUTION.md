@@ -1,33 +1,15 @@
-# Рішення команди — IRES for circRNA
+# Рішення: код пайплайну
 
-Цей файл описує **наш** код. `README.md` у корені належить організаторам і не змінювався.
+Цей файл описує **код** у `src/`. Правила роботи — [`AGENTS.md`](AGENTS.md), накопичений
+контекст — [`harness/`](harness/README.md). `README.md` у корені належить організаторам
+і не змінювався.
 
-Повний архітектурний довідник: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+Що де лежить з нашого:
 
----
-
-## Поточний результат
-
-| | Блок 1 | Блок 2 | Блок 3 | Блок 4 | Разом |
-|---|---:|---:|---:|---:|---:|
-| Гілка A (ознаки + LightGBM) | 13.59 | 5.83 | 0.00 | 16.42 | 35.83 |
-| **A + G, з калібруванням** | 13.52 | 6.79 | 1.68¹ | 16.14 | **38.13** |
-| Підлога: модель, сліпа до типів клітин | 12.72 | 8.96 | 0.54 | 0.00 | 22.22 |
-| Контроль: модель лише на довжині | 11.30 | 5.97 | 0.00 | 12.48 | 29.75 |
-
-¹ Блок 3 на train-проксі завжди дорівнює нулю (benchmark щільніший за train за побудовою). 1.68 — аналітична проєкція за формулою `R_hi·√(1−ρ²)`; обґрунтування в `src/block3.py`.
-
-Усі числа — out-of-fold, `GroupKFold(n_splits=5)` за `cluster`, seed 42.
-
----
-
-## Три речі, які треба знати перед тим, як писати код
-
-1. **Таксономію використовувати не можна.** У submission лише `guid` і `sequence`. Стовпці `organism`, `family`, `taxonomy`, `cluster` є тільки в train. Модель на них дасть прекрасну CV і нуль на тесті.
-
-2. **Блок 4 обнуляється, якщо модель видає однакові числа для трьох типів клітин.** Перед кожним submission перевіряйте `std(δ̂) > 0`.
-
-3. **Довжина пояснює 83 % нашого результату.** Модель на одній ознаці дає 29.75 з 75. Довжина є проксі для вірусної родини, а родина визначає тропність. Деталі й ризики — §17 довідника.
+- [`harness/ml/02-experiment-log.md`](harness/ml/02-experiment-log.md) — усі заміри
+- [`harness/ml/03-heorhii-scoring-and-experiments.md`](harness/ml/03-heorhii-scoring-and-experiments.md) — скорер, структура балів, гілки
+- [`harness/biology/01-heorhii-ires-type-tropism.md`](harness/biology/01-heorhii-ires-type-tropism.md) — чому гепатоцити йдуть проти решти
+- [`harness/presentation/limitations.md`](harness/presentation/limitations.md) — обмеження
 
 ---
 
@@ -39,7 +21,11 @@ uv pip install --python .venv/bin/python \
     pandas numpy scipy scikit-learn lightgbm xgboost ViennaRNA pyarrow
 ```
 
-**macOS без Homebrew:** LightGBM і XGBoost не завантажаться — їхній rpath шукає `libomp.dylib` лише в `/opt/homebrew` і `/opt/local`, і не містить `@loader_path`, тож симлінк поруч не допомагає. Позичаємо копію з колеса scikit-learn:
+Або `conda env create -f environment.yml`. Сід 42, фіксований у `src/config.py`.
+
+**macOS без Homebrew:** LightGBM і XGBoost не завантажаться — їхній rpath шукає
+`libomp.dylib` лише в `/opt/homebrew` і `/opt/local` і не містить `@loader_path`, тож
+симлінк поруч не допомагає. Позичаємо копію з колеса scikit-learn:
 
 ```bash
 SP="$PWD/.venv/lib/python3.12/site-packages"
@@ -53,62 +39,63 @@ install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/xgboost/lib/libxgboost.d
 
 ## Як запускати
 
-Усі скрипти запускаються з кореня репозиторію.
+З кореня репозиторію.
 
 ```bash
+.venv/bin/python src/scoring.py        # самоперевірка скорера, 5 сценаріїв
 .venv/bin/python src/eda.py            # факти з даних, без моделювання
-.venv/bin/python src/scoring.py        # самоперевірка скорера (5 сценаріїв)
-.venv/bin/python src/baseline.py       # гілка A: ознаки + LightGBM + OOF
-.venv/bin/python src/variant_g.py      # гілка G: двоетапна модель
+.venv/bin/python src/baseline.py       # гілка A
+.venv/bin/python src/variant_g.py      # гілка G
 .venv/bin/python src/blend.py          # злиття A+G, бутстреп, калібрування
-.venv/bin/python src/block3.py         # аналітика калібрування блоку 3
-.venv/bin/python src/length_check.py   # перевірка, чи сигнал не є довжиною
+.venv/bin/python src/block3.py         # проєкція блоку 3 за rho
+.venv/bin/python src/length_check.py   # діагностика залежності від довжини
+.venv/bin/python src/evaluate.py       # обидва CV-протоколи, 5 сідок
 ```
 
-Перший запуск `baseline.py` рахує структурні ознаки ViennaRNA — близько 14 хвилин на 8 ядрах. Результат кешується у `artifacts/struct_train_pf.npy`, далі запуски секундні.
+Перший запуск рахує структурні ознаки ViennaRNA — близько 14 хвилин на 8 ядрах, далі
+кеш у `artifacts/struct_train_pf.npy` і секунди.
+
+`evaluate.py` довгий: 2 протоколи × 5 сідок × 5 фолд × 3 типи клітин.
 
 ---
 
-## Структура
+## Файли
 
 | Файл | Призначення |
 |---|---|
-| `src/scoring.py` | репліка офіційного скорера з leaflet + самоперевірки |
-| `src/features.py` | 2117 ознак із послідовності, з кешем структури |
+| `src/config.py` | **єдине джерело правди**: типи клітин, константи, обидва CV-протоколи |
+| `src/scoring.py` | репліка офіційного скорера + самоперевірки |
+| `src/features.py` | 2117 ознак із послідовності, кеш структури |
 | `src/eda.py` | факти з даних |
 | `src/baseline.py` | гілка A |
 | `src/variant_g.py` | гілка G: класифікатор + регресор на активних |
-| `src/blend.py` | злиття гілок, бутстреп, фінальне калібрування |
-| `src/block3.py` | теорія і код калібрування блоку 3 |
-| `src/length_check.py` | діагностика залежності від довжини |
-| `docs/ARCHITECTURE.md` | повний довідник: варіанти, моделі, біологія, ризики |
-| `docs/architecture.html` | зведення для читання за посиланням |
-| `docs/proposal.html` | коротка версія для обговорення в команді |
-| `artifacts/oof_*.npy` | out-of-fold прогнози гілок, 3×1686 |
+| `src/blend.py` | злиття гілок, бутстреп, калібрування |
+| `src/block3.py` | проєкція блоку 3 як функції rho |
+| `src/length_check.py` | діагностика довжини |
+| `src/evaluate.py` | обидва протоколи × сідки, у форматі журналу |
+| `artifacts/oof_*.npy` | OOF-прогнози, 3×1686, спільний контракт для стекінгу |
 
 ---
 
-## Протокол команди
+## Три правила, які легко порушити
 
-**Контракт:** кожна гілка кладе `artifacts/oof_<назва>.npy` розміром 3×1686 (порядок типів: `mtubes, tcell, hepa`), у шкалі log₂.
+1. **Таксономія не є ознакою.** `organism`, `family`, `taxonomy`, `cluster` є лише в train.
+   Дозволено як допоміжна ціль і для стратифікації CV — ніколи як вхід моделі.
 
-**Спільне і незмінне для всіх:**
+2. **Тип клітин — параметр.** `CELLS` живе в `src/config.py`, усе ходить циклом по ньому,
+   ваги блоків рахуються як `BLOCK_TOTALS[...] / len(CELLS)`. Четвертий тип додається
+   правкою одного рядка плюс `derive_constants` для його kappa.
 
-```python
-GroupKFold(n_splits=5)   # groups = df.cluster
-SEED = 42
-```
+3. **Два числа, не одне.** Результат — це `cluster-CV` **і** `family-CV` з Picornaviridae
+   окремою відкладеною фолдою, плюс середнє ± стандартне відхилення по сідках.
+   `src/evaluate.py` друкує одразу в форматі журналу.
 
-Якщо гілки порахують OOF на різних розбиттях, стекінг не збереться.
-
-**Перевірки перед кожним submission:**
-
-1. `std(δ̂) > 0` — інакше блок 4 дорівнює нулю;
-2. усі значення скінченні й строго додатні — інакше log₂ невизначений;
-3. жодна ознака не походить із таксономії або зі стовпців `log2_*`, `active_*`.
+**Перед кожним submission:** `std(delta) > 0` (інакше блок 4 обнуляється), усі значення
+скінченні й строго додатні, кількість рядків і guid збігаються з шаблоном.
 
 ---
 
-## Що не зроблено
+## Чого ще немає
 
-Нейромережі (гілка B), передтреновані RNA-моделі (C, D), передтренування на зовнішніх MPRA (E), стекінг кількох гілок, фінальний submission, презентація. Пріоритети — §16 довідника.
+Нейромережеві гілки, передтреновані RNA-енкодери, передтренування на GSE74277, стекінг,
+**скрипт інференсу з деліверабла 2** і сам submission.

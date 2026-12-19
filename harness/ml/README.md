@@ -14,6 +14,11 @@ slide that explains the architecture (`presentation/`).
 - `01-architecture-research.md` — literature review of candidate architectures, four
   specified variants with pros/cons, HuggingFace model IDs, hyperparameter recipes, traps.
   Snapshot of 19.12; the estimates in it are labelled as estimates, not citations.
+- `02-experiment-log.md` — every run, newest first, in the format below. **Living.**
+- `03-heorhii-scoring-and-experiments.md` — the scorer replica and why it is trustworthy,
+  the two structural facts about the scoring (only block 3 sees absolute values; blocks 2
+  and 3 are one quantity), branches A and G and the blend, and the length investigation.
+  Also three model-id corrections that the research snapshot does not list.
 
 ## The rule for every number posted here
 

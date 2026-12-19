@@ -7,8 +7,8 @@ Run: .venv/bin/python src/eda.py
 import numpy as np
 import pandas as pd
 
-CELLS = ["mtubes", "tcell", "hepa"]
-PAIRS = [("mtubes", "tcell"), ("mtubes", "hepa"), ("tcell", "hepa")]
+from config import CELLS, PAIRS  # single source of truth, AGENTS.md rule 3
+
 TRAIN = "Data/WinOmicsHack_YP_IRES_train.tsv"
 
 

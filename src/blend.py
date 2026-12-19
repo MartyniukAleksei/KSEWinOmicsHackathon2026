@@ -42,7 +42,7 @@ def load():
     g = np.load("artifacts/oof_variantG.npy")
     y_a = {c: a[i] for i, c in enumerate(CELLS)}
     y_g = {c: g[i] - g[i].mean() for i, c in enumerate(CELLS)}
-    shared = sum(y_g[c] for c in CELLS) / 3.0
+    shared = sum(y_g[c] for c in CELLS) / len(CELLS)
     return df, y_a, y_g, shared
 
 

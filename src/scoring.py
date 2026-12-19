@@ -5,11 +5,13 @@ is our reconstruction from the leaflet formulas. Every judgement call the leafle
 leaves open is listed in ASSUMPTIONS below and is easy to flip.
 
 Blocks:
-  1 IRES prediction accuracy   21 = 3 x 7   average precision vs pi_c
-  2 Activity rank              18 = 3 x 6   Spearman on true actives
-  3 Activity magnitude         15 = 3 x 5   log2 RMSE on true actives
-  4 Cell-type discrimination   21           Spearman of pairwise log2 deltas
+  1 IRES prediction accuracy   21   average precision vs pi_c, split per cell
+  2 Activity rank              18   Spearman on true actives, split per cell
+  3 Activity magnitude         15   log2 RMSE on true actives, split per cell
+  4 Cell-type discrimination   21   Spearman of pairwise log2 deltas
   total automatic             75
+Per-cell weights are the block total over len(CELLS), so a fourth cell type
+redistributes the points instead of inflating the maximum.
 
 Run the self-test:  .venv/bin/python src/scoring.py
 """
@@ -21,16 +23,13 @@ import pandas as pd
 from scipy.stats import spearmanr
 from sklearn.metrics import average_precision_score
 
-CELLS = ("mtubes", "tcell", "hepa")
-PAIRS = (("mtubes", "tcell"), ("mtubes", "hepa"), ("tcell", "hepa"))
+from config import (  # noqa: E402
+    BLOCK_TOTALS, CELLS, KAPPA, PAIRS, R_HI, R_LO, per_cell_weight,
+)
 
-# Block 3 constants, verbatim from the official leaflet.
-R_LO = 0.1247  # experimental-noise floor, shared across cell types
-R_HI = {"mtubes": 0.4911, "tcell": 0.6976, "hepa": 0.3858}
-KAPPA = {"mtubes": 0.8518, "tcell": 1.0658, "hepa": 0.6422}
-
-WEIGHTS = {"block1_per_cell": 7.0, "block2_per_cell": 6.0,
-           "block3_per_cell": 5.0, "block4_total": 21.0}
+# CELLS, PAIRS and the constants live in config.py — AGENTS.md rule 3, the cell
+# type is a parameter. Nothing below assumes there are exactly three of them.
+__all__ = ["score", "CELLS", "PAIRS", "R_HI", "R_LO", "KAPPA", "ASSUMPTIONS"]
 
 ASSUMPTIONS = """
 1. Rows whose true activity is missing for a cell type are dropped from that
@@ -40,7 +39,7 @@ ASSUMPTIONS = """
 3. Block 1 feeds the raw predicted ratio to average_precision_score. Any strictly
    increasing transform leaves AP unchanged, so predicting log2 instead is equivalent.
 4. pi_c is computed on the evaluated set itself, as the leaflet defines it.
-5. Block 4 averages the three pair Spearmans with equal weight, each pair computed
+5. Block 4 averages the pair Spearmans with equal weight, each pair computed
    on the rows where both cell types are measured.
 """
 
@@ -64,7 +63,7 @@ def _safe_spearman(a: np.ndarray, b: np.ndarray) -> float:
 def score(pred: pd.DataFrame, truth: pd.DataFrame, verbose: bool = False) -> dict:
     """Score a submission.
 
-    pred  : guid + rel_mtubes, rel_tcell, rel_hepa (strictly positive, finite)
+    pred  : guid + one rel_<cell> column per CELLS entry (strictly positive, finite)
     truth : guid + rel_* or log2_* for the same guids (NaN where unmeasured)
     """
     pred = pred.set_index("guid")
@@ -106,19 +105,19 @@ def score(pred: pd.DataFrame, truth: pd.DataFrame, verbose: bool = False) -> dic
         else:
             pi = float(labels.mean())
             ap = float(average_precision_score(labels, yp))
-            b1 = WEIGHTS["block1_per_cell"] * _clip01((ap - pi) / (1.0 - pi))
+            b1 = per_cell_weight("block1") * _clip01((ap - pi) / (1.0 - pi))
         cell.update(pi=pi, average_precision=ap, block1=b1)
 
         # Blocks 2 and 3 are computed only on the truly active elements.
         act = labels.astype(bool)
         ya, yha = yt[act], yp[act]
         rho = _safe_spearman(yha, ya)
-        b2 = WEIGHTS["block2_per_cell"] * _clip01(rho)
+        b2 = per_cell_weight("block2") * _clip01(rho)
         if len(ya) == 0:
             rmse, b3 = float("nan"), 0.0
         else:
             rmse = float(np.sqrt(np.mean((yha - ya) ** 2)))
-            b3 = WEIGHTS["block3_per_cell"] * _clip01(
+            b3 = per_cell_weight("block3") * _clip01(
                 (R_HI[c] - rmse) / (R_HI[c] - R_LO))
         cell.update(spearman_active=rho, block2=b2, rmse_active=rmse, block3=b3)
 
@@ -136,16 +135,17 @@ def score(pred: pd.DataFrame, truth: pd.DataFrame, verbose: bool = False) -> dic
         rho = _safe_spearman(d_pred, d_true)
         out["per_pair"][f"{a}-{b}"] = {"n": int(m.sum()), "spearman": rho}
         rhos.append(rho)
-    s4 = WEIGHTS["block4_total"] * _clip01(float(np.mean(rhos)))
+    s4 = BLOCK_TOTALS["block4"] * _clip01(float(np.mean(rhos)))
 
     out.update(block1=s1, block2=s2, block3=s3, block4=s4, total=s1 + s2 + s3 + s4)
 
     if verbose:
-        print(f"Block 1 IRES prediction accuracy  {s1:6.3f} / 21")
-        print(f"Block 2 activity rank             {s2:6.3f} / 18")
-        print(f"Block 3 activity magnitude        {s3:6.3f} / 15")
-        print(f"Block 4 cell-type discrimination  {s4:6.3f} / 21")
-        print(f"TOTAL automatic                   {out['total']:6.3f} / 75")
+        names = ("IRES prediction accuracy", "activity rank",
+                 "activity magnitude", "cell-type discrimination")
+        for i, (val, nm) in enumerate(zip((s1, s2, s3, s4), names), start=1):
+            cap = BLOCK_TOTALS[f"block{i}"]
+            print(f"Block {i} {nm:28s} {val:6.3f} / {cap:.0f}")
+        print(f"TOTAL automatic {'':28s} {out['total']:6.3f} / {sum(BLOCK_TOTALS.values()):.0f}")
     return out
 
 
@@ -200,7 +200,7 @@ def _self_test() -> None:
 
     print()
     print("=" * 70)
-    print("CASE E: cell-type-blind — same value for all three cell types")
+    print("CASE E: cell-type-blind — the same value for every cell type")
     print("=" * 70)
     blind = truth.copy()
     shared = truth[[f"log2_{c}" for c in CELLS]].mean(axis=1, skipna=True)
