@@ -83,6 +83,38 @@ PYTHONPATH=src python3 -m winomics.smoke --csv-smoke work/colab/result.json
 19.12.2026 запуск через Colab MCP із Codex 0.179.0 повернув `passed` на Python
 3.13.18. SHA-256 збігся з локальним файлом. Звіт збережено в `work/colab/mcp-result.json`.
 
+## Як вибрати й перевірити GPU через MCP
+
+1. Викличте `open_colab_browser_connection`. У тимчасовому блокноті, який він відкрив, виберіть **Runtime → Change runtime type → Hardware accelerator → T4 GPU**. Підтвердьте зміну, якщо Colab попередить про завершення поточної сесії, і натисніть **Save**. Якщо T4 недоступна, оберіть доступну GPU. Перелік залежить від ресурсів Colab. [Обмеження ресурсів Colab](https://research.google.com/colaboratory/faq.html#resource-limits)
+2. Додайте наведену нижче комірку через `add_code_cell` і запустіть її через `run_code_cell`. Вона виконує скалярний добуток на CUDA і друкує назву GPU та результат.
+
+   ```python
+   import json
+   import sys
+   import torch
+
+   assert torch.cuda.is_available(), "Colab did not allocate a CUDA GPU"
+   left = torch.tensor([1, 2, 3], device="cuda", dtype=torch.float32)
+   right = torch.tensor([4, 5, 6], device="cuda", dtype=torch.float32)
+   dot = torch.dot(left, right).item()
+   assert dot == 32.0, dot
+   print(json.dumps({
+       "status": "passed",
+       "device": str(left.device),
+       "gpu": torch.cuda.get_device_name(left.device),
+       "cuda": torch.version.cuda,
+       "python": sys.version.split()[0],
+       "torch": torch.__version__,
+       "dot": dot,
+   }))
+   ```
+
+3. Успішний запуск повертає `passed`, пристрій `cuda:0` і `dot: 32.0`. Збережіть звіт і завершіть тестову GPU-сесію через **Runtime → Disconnect and delete runtime**. Підтвердьте завершення в діалозі. Після цього Colab запропонує під'єднатися знову.
+
+19.12.2026 код із цієї комірки пройшов перевірку через Codex і Colab MCP на
+**Tesla T4** з CUDA 13.0. Локальна копія звіту цього запуску записана в
+`work/colab/mcp-gpu-result.json`.
+
 ## Як доручити перевірку агенту
 
 Відкрийте репозиторій у Codex на тому самому комп'ютері, де ви ввійшли в Colab.
