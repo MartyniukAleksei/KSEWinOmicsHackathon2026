@@ -577,3 +577,58 @@ makes the replica trustworthy as a compass.
 Reference points: perfect 75.000, constant kappa 0.000, random 0.477, truth plus
 sigma = 0.5 noise 53.054, **cell-type blind 22.218 with block 4 at exactly 0**.
 verdict: use as the optimisation target. Check `std(delta) > 0` before every submission.
+
+---
+
+## Appendix — raw run tables, hepa bonus, 2026-12-20
+
+`work/` is gitignored, so these tables are copied here before those logs are cleaned up.
+Columns: block1 block2 block3 total total_proj average_precision spearman_active rmse_active.
+`ensemble` scores the seed-averaged prediction, which is what ships; `seed_mean` is the mean
+over the individual seeds and runs ~0.07 lower. Every number here can be recomputed exactly
+from the tracked matrices `artifacts/oof_bonus2_hepa_*.npy` without refitting anything --
+that is the durable record, these tables are the convenience copy.
+
+**run2: feature groups x objective, 12 configurations** (`work/m5b/run2.log`, not tracked by git)
+
+```
+   mode protocol objective      kind  block1  block2  block3  total  total_proj  average_precision  spearman_active  rmse_active
+   base  cluster      b1b2  ensemble   2.113   1.550   0.079  3.742       4.300              0.870            0.517        0.379
+   base  cluster      b1b2 seed_mean   2.093   1.522   0.056  3.671       4.229              0.867            0.507        0.381
+   base  cluster    b1b2b3  ensemble   2.038   1.620   0.178  3.836       4.360              0.859            0.540        0.370
+   base  cluster    b1b2b3 seed_mean   2.022   1.600   0.159  3.781       4.305              0.857            0.533        0.372
+   base   family      b1b2  ensemble   1.697   1.306   0.000  3.003       3.445              0.809            0.435        0.412
+   base   family      b1b2 seed_mean   1.658   1.288   0.000  2.946       3.375              0.803            0.429        0.415
+   base   family    b1b2b3  ensemble   1.681   1.355   0.000  3.036       3.514              0.807            0.452        0.409
+   base   family    b1b2b3 seed_mean   1.634   1.319   0.000  2.953       3.405              0.800            0.440        0.412
+struct2  cluster      b1b2  ensemble   2.139   1.530   0.048  3.718       4.290              0.874            0.510        0.382
+struct2  cluster      b1b2 seed_mean   2.115   1.507   0.027  3.649       4.222              0.870            0.502        0.383
+struct2  cluster    b1b2b3  ensemble   2.039   1.614   0.157  3.811       4.350              0.859            0.538        0.372
+struct2  cluster    b1b2b3 seed_mean   2.016   1.585   0.133  3.734       4.270              0.856            0.528        0.374
+struct2   family      b1b2  ensemble   1.689   1.318   0.000  3.007       3.458              0.808            0.439        0.410
+struct2   family      b1b2 seed_mean   1.671   1.295   0.000  2.966       3.401              0.805            0.432        0.412
+struct2   family    b1b2b3  ensemble   1.622   1.376   0.000  2.998       3.491              0.798            0.459        0.406
+struct2   family    b1b2b3 seed_mean   1.600   1.347   0.000  2.947       3.420              0.795            0.449        0.408
+    all  cluster      b1b2  ensemble   2.136   1.530   0.054  3.719       4.285              0.873            0.510        0.381
+    all  cluster      b1b2 seed_mean   2.113   1.510   0.027  3.650       4.226              0.870            0.503        0.383
+    all  cluster    b1b2b3  ensemble   2.037   1.618   0.182  3.838       4.356              0.859            0.539        0.370
+    all  cluster    b1b2b3 seed_mean   2.013   1.598   0.151  3.762       4.292              0.855            0.533        0.373
+    all   family      b1b2  ensemble   1.701   1.344   0.000  3.045       3.514              0.810            0.448        0.410
+    all   family      b1b2 seed_mean   1.663   1.330   0.000  2.993       3.452              0.804            0.443        0.412
+    all   family    b1b2b3  ensemble   1.676   1.339   0.000  3.016       3.482              0.806            0.446        0.412
+    all   family    b1b2b3 seed_mean   1.646   1.312   0.000  2.958       3.405              0.801            0.437        0.415
+```
+
+**run3: rank target on the actives head** (`work/m5b/run3_rank.log`, not tracked by git)
+
+```
+     mode protocol objective      kind  block1  block2  block3  total  total_proj  average_precision  spearman_active  rmse_active
+base_rank  cluster      b1b2  ensemble   2.109   1.594   0.122  3.826       4.382              0.869            0.531        0.375
+base_rank  cluster      b1b2 seed_mean   2.086   1.567   0.100  3.752       4.306              0.866            0.522        0.377
+base_rank  cluster    b1b2b3  ensemble   2.028   1.650   0.202  3.880       4.409              0.857            0.550        0.368
+base_rank  cluster    b1b2b3 seed_mean   2.002   1.628   0.176  3.807       4.341              0.854            0.543        0.370
+base_rank   family      b1b2  ensemble   1.670   1.389   0.000  3.059       3.563              0.805            0.463        0.405
+base_rank   family      b1b2 seed_mean   1.631   1.366   0.000  2.997       3.484              0.799            0.455        0.407
+base_rank   family    b1b2b3  ensemble   1.649   1.397   0.000  3.046       3.556              0.802            0.466        0.405
+base_rank   family    b1b2b3 seed_mean   1.609   1.373   0.000  2.982       3.475              0.796            0.458        0.407
+```
