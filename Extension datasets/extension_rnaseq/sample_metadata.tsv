@@ -1,0 +1,14 @@
+sample_id	cell_type	series	sample_title	source_name
+GSM2178737	myotubes	GSE81965	female_109a_non-obese_t2d_0h	vastus lateralis muscle
+GSM2178770	myotubes	GSE81965	male_63a_non-obese_t2d_0h	vastus lateralis muscle
+GSM2178771	myotubes	GSE81965	male_20a_non-obese_t2d_0h	vastus lateralis muscle
+GSM2178803	myotubes	GSE81965	male_119a_non-obese_t2d_0h	vastus lateralis muscle
+GSM2178805	myotubes	GSE81965	female_8a_non-obese_t2d_0h	vastus lateralis muscle
+GSM4358812	hepatocytes	GSE146023	PHH_day4_rep1	PHH at day4 #1
+GSM4358814	hepatocytes	GSE146023	PHH_day4_rep2	PHH at day4 #2
+GSM4358815	hepatocytes	GSE146023	PHH_day4_rep3	PHH at day4 #3
+GSM7847786	cd8_tcells	GSE245739	Donor-A_CD8-T-cells_ctrl-gRNA_unstim	Blood
+GSM7847787	cd8_tcells	GSE245739	Donor-C_CD8-T-cells_ctrl-gRNA_unstim	Blood
+GSM7847788	cd8_tcells	GSE245739	Donor-E_CD8-T-cells_ctrl-gRNA_unstim	Blood
+GSM7847789	cd8_tcells	GSE245739	Donor-B_CD8-T-cells_ctrl-gRNA_unstim	Blood
+GSM7847790	cd8_tcells	GSE245739	Donor-D_CD8-T-cells_ctrl-gRNA_unstim	Blood
