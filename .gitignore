@@ -2,5 +2,12 @@
 *~
 ~$*
 __pycache__/
+*.pyc
 .ipynb_checkpoints/
 .venv/
+
+# Derived data.
+# Caches (ViennaRNA structure features) are local and regenerable.
+# OOF predictions are the team's shared contract for stacking, so they are tracked.
+artifacts/*
+!artifacts/oof_*.npy
