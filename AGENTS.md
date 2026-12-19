@@ -20,7 +20,7 @@ Deadline: **20.12.2026, ~10:00 EET**.
   Every score is computed on their `log2`. A zero, a negative or a NaN breaks scoring.
 - Training data: `Data/WinOmicsHack_YP_IRES_train.tsv`, 1686 sequences, 300–1000 nt, ACGT.
 - Benchmark: 430 sequences, labels withheld, same experiment, **several IRES types**.
-- Scoring, 75 automatic points: see `harness/01-case-brief.md` for the full breakdown.
+- Scoring, 75 automatic points: see `harness/common/01-case-brief.md` for the full breakdown.
   Blocks 1, 2 and 4 are **purely rank-based**; only block 3 depends on absolute values.
 
 ## Hard rules — do not violate these
@@ -32,7 +32,7 @@ Deadline: **20.12.2026, ~10:00 EET**.
 3. **Cell type is a parameter, not a hard-coded trio.** Keep the list of cell types in one
    config value; build heads in a loop over it; never write a function that assumes exactly
    three columns. The bonus task may introduce a fourth cell type (unconfirmed — see
-   `harness/01-case-brief.md`), and retrofitting this late is expensive.
+   `harness/common/01-case-brief.md`), and retrofitting this late is expensive.
 4. **Cross-validation is grouped, always.** Use `GroupKFold` on `cluster` *and* a second,
    stricter protocol grouped by taxonomic `family`, with Picornaviridae as its own
    leave-one-family-out fold. Report both numbers. A random split is not acceptable evidence.
@@ -69,8 +69,11 @@ Data/                 organizer-provided MPRA training set — read-only
 Task/                 organizer-provided task description — read-only
 Submission/           template and scoring leaflet — read-only
 Extension datasets/   bulk RNA-seq per cell type (optional descriptors)
-harness/              our accumulated context: briefs, research, notes
-harness/team/         individual teammates' artifacts
+harness/              our accumulated context, in four blocks
+harness/common/       case brief, scoring, plan, roles, mentor answers
+harness/ml/           architecture research, EDA, CV protocol, experiment log
+harness/biology/      IRES mechanism, ITAFs, cell-type biology
+harness/presentation/ deck outline, figures, limitations.md
 ```
 
 ## Deliverables
@@ -90,7 +93,8 @@ Optional bonus: a single-cell-type specialist model, same deliverables, up to 9 
 - Write new code under `src/`, experiments under `work/`, never into `Data/` or `Task/`.
 - Before claiming an improvement, run both CV protocols and paste both numbers.
 - Append anything you learn that the team should not have to rediscover to
-  `harness/team/<your-name>-<topic>.md` rather than only reporting it in chat.
-- Keep a running `LIMITATIONS.md` at the repo root; it feeds the presentation directly and
-  is worth as many points as the entire block 3.
+  the matching `harness/` block as `NN-<your-name>-<topic>.md`, rather than only
+  reporting it in chat. See `harness/README.md` for which block is which.
+- Keep appending to `harness/presentation/limitations.md`; it feeds the presentation
+  directly and is worth as many points as the entire block 3.
 - Validate any CSV you produce: row count, guid match, all values finite and `> 0`.
