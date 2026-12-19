@@ -389,6 +389,171 @@ block 3 is spelled out as projected. Always both protocols, never one.
 
 ---
 
+## 2026-12-20 02:40 — the T-cell inversion is one fold, and the family protocol cannot measure two of our three cell types
+
+Prompted by a research note asking whether the per-fold active counts made the myotube figure
+meaningful, I counted them. They do not, and the finding is larger than the question.
+
+Held-out actives per fold under `family`:
+
+| fold | rows | mtubes | tcell | hepa |
+|---|---:|---:|---:|---:|
+| 0 (Picornaviridae) | 706 | **204** | **297** | 254 |
+| 1 | 245 | 1 | 1 | 144 |
+| 2 | 245 | 0 | 0 | 162 |
+| 3 | 245 | 2 | 2 | 163 |
+| 4 | 245 | 0 | 0 | 172 |
+
+For myotubes and T-cells, **four of five folds are empty**. Three actives in total across 980
+rows. So the OOF vector that blocks 1 and 2 are scored on is, for those two cell types,
+produced almost entirely by a single model: the one that holds out Picornaviridae and is
+therefore trained on **3** myotube actives and **3** T-cell actives.
+
+Decomposing rho among actives by fold (seed 42) confirms it exactly:
+
+```
+mtubes  overall +0.020   fold 0 +0.012   folds 1-4: n = 1, 0, 2, 0 — undefined
+tcell   overall -0.282   fold 0 -0.291   folds 1-4: n = 1, 0, 2, 0 — undefined
+hepa    overall +0.434   fold 0 +0.350   fold 1 +0.484  2 +0.468  3 +0.495  4 +0.498
+```
+
+Hepatocytes are the opposite picture: every fold is populated and every fold agrees, +0.35 to
++0.50. That is a real, family-independent signal, and it is the one part of our model that the
+strict protocol actually certifies.
+
+**So "rho inverts to -0.28 under family CV" is not five folds agreeing. It is one fold, and
+four that contain no data.** I have quoted that number to the team repeatedly as a property of
+the data; it is a property of one degenerate split. The tripled seed variance reported an hour
+ago has the same root — one fold carries everything.
+
+**The mechanism, now measured rather than guessed.** On fold 0's 297 T-cell actives:
+
+| | `family` | `cluster` |
+|---|---:|---:|
+| predicted T vs true T | **-0.291** | +0.313 |
+| predicted T vs predicted hepa | -0.431 | -0.357 |
+| **predicted hepa vs true T** | **+0.261** | -0.175 |
+| true hepa vs true T | +0.099 | +0.099 |
+
+Under `family`, the **hepatocyte** head ranks T-cell actives better (+0.261) than the T-cell
+head does (-0.291) — a swing of 0.55. A head trained on three positives does not merely fail,
+it produces a systematically inverted ranking, and with n = 297 that is far outside noise.
+Under `cluster` the same substitution would hurt, so this is not a fix to apply blindly; it is
+evidence about what the strict protocol is measuring.
+
+**What this changes.**
+
+1. `family`-CV blocks 1 and 2 for myotubes and T-cells measure one extreme scenario — a model
+   with no picornaviral actives at all — not an average over five. Quote it as that.
+2. The scenario never occurs at submission: the final model trains on all 1686 rows, with all
+   207 myotube and 300 T-cell actives. Whether it is the right worst case depends entirely on
+   whether the hidden benchmark contains Picornaviridae, which we do not know.
+3. **16.87 is not a floor.** It is a hepatocyte measurement plus one degenerate fold. The
+   honest statement is that under family-disjoint CV, myotube and T-cell ranking among actives
+   is *unmeasurable with this data*, because 98.6% of their actives live in one family.
+4. Hepatocyte performance is the part of our result that survives every test we have run.
+
+Next diagnostic, cheap: rho against maximum Smith-Waterman similarity to training, instead of
+two protocol labels. That turns an unanswerable "18 or 35?" into a curve, and the benchmark's
+own similarity decides where we sit on it.
+
+what changed: nothing in the code. Diagnostic only.
+verdict: **stop quoting the T-cell inversion as a property of the data.** It is one fold with
+three training positives. Hepatocytes carry the only family-independent signal we have.
+
+---
+
+## 2026-12-20 02:05 — the honest-early-stopping baseline, and a correction I owe the team
+
+The recompute landed. Boosting rounds are now chosen on an inner 80/20 split of the training
+rows; before, every evaluator handed the held-out fold to `lgb.early_stopping` as its
+validation set, so the number of rounds was tuned on the data being scored.
+
+| protocol | outer-fold ES (what we published) | inner-fold ES (honest) | change |
+|---|---:|---:|---:|
+| `cluster` | 35.42 ± 0.11 | **34.36 ± 0.18** | **-1.06** |
+| `family` | 18.61 ± 0.46 | **16.87 ± 1.29** | **-1.74** |
+| `lofo` | 19.04 ± 0.52 | **17.27 ± 1.25** | **-1.77** |
+
+Per block under `cluster`: B1 13.32 -> 13.02, B2 5.76 -> 5.39, B4 16.35 -> 15.95. The loss is
+spread across all three rather than concentrated, which is what a mild, pervasive optimism
+looks like rather than one broken block.
+
+**The correction.** I told the team twice that seed variance is negligible — "±0.11 against a
+16-point protocol gap, so the variance lives in the protocol" — and used it to argue that
+multi-seed reporting is a formality here. Under honest early stopping that is **false on the
+strict protocols**: the spread tripled, to ±1.29 on `family` and ±1.25 on `lofo`, which is 7.6%
+of the family mean. Individual family seeds now run 15.27 to 18.80, a range of 3.5 points.
+
+Why: the leaky estimator pinned the round count to the fold being scored, which suppressed
+seed-to-seed movement as well as inflating the score. It was not merely optimistic, it was
+**artificially stable** — the worst combination, because a tight spread reads as a trustworthy
+measurement. Anyone comparing two architectures on one strict-protocol seed is now reading
+noise of about ±1.3, which is larger than most of the gains we have been chasing. Five seeds
+on `family` is no longer a formality; it is the minimum for a claim.
+
+My single-seed spot check in `work/cv/honest_es.py` pointed the right way but was imprecise:
+it predicted -0.59 and -2.60 against the measured -1.06 and -1.74. One seed was not enough to
+size the effect, which is the same lesson again.
+
+**Relative comparisons survive.** Branch G's gain, the embedding deltas, the length ablation
+and the circular block were all measured with the same procedure on both arms, so the bias
+largely cancels in the difference. What must be requoted is every absolute figure.
+
+Still carrying the leak, deliberately: `baseline.py`, `variant_g.py`, `length_check.py` (frozen
+lanes whose published figures are paired comparisons) and the teammates' `branch_circ_bpp.py`.
+Several team documents quote the superseded absolutes — `01-lanes-final-night.md`,
+`04-resume-after-loss.md`, `05-handoff-2245-antigravity.md`, `06-plateau-diagnosis.md`,
+`02-brief-s4-representation.md`. I have not edited other people's files; they need to know.
+
+what changed: `src/evaluate.py` selects rounds on an inner split; `--outer-es` reproduces the
+old behaviour for comparison.
+verdict: **34.36 / 16.87 / 17.27 are the baseline any new feature must beat**, and a strict-protocol
+claim needs five seeds.
+
+---
+
+## 2026-12-20 00:35 — circular folding works, and I duplicated it badly before noticing
+
+A teammate had already shipped `src/circ_bpp_features.py` and `src/branch_circ_bpp.py`. I
+wrote `src/features_circ.py` without checking the repository first and it was a strict
+subset of theirs — circular thermodynamics and circular-minus-linear deltas, where theirs
+adds the OpenVaccine positional statistics from the pair-probability matrix (`p_max`,
+`p_2nd`, `p_gap`, `p_nb`, `p_ent`, `p_span`, aggregated globally and by 5'/core/3' region)
+and a better structural delta, `circ_ss_hamming_diff`. Mine is deleted. **Grep before
+writing a feature module; three people are committing to this repository tonight.**
+
+Scored their OOF with our scorer. Their branch is base features **plus** the circular block,
+under the same outer-fold early stopping as branch A's figures, so the comparison is like
+for like:
+
+| protocol | branch A | A + circular/bpp | gain |
+|---|---:|---:|---:|
+| `cluster` | 35.22 | **36.08** | **+0.86** |
+| `family` | 18.78 | **18.94** | +0.16 |
+
+Positive on both, mostly on `cluster`. The reasoning holds up: a circle has no free ends, so
+the insert's 5' and 3' regions are adjacent and can pair, which is exactly where our
+strongest linear features look. It is also the only thing in our pipeline that matches the
+assay's own geometry, and no published IRES model does it — all of them assume linear mRNA.
+That makes it a presentation point as well as a scoring one.
+
+**Integration warning for S1.** Their OOF carries `NaN` in the 88 rows where `log2_hepa` is
+missing, exactly matching the unmeasured rows. That is defensible, but `scoring.score`
+rejects non-finite values outright, so a blend that reads these files will fail rather than
+degrade. Either fill those rows before blending or teach the blend to mask them.
+
+The tcell inversion reproduces here from a completely different feature set: rho among true
+actives is **-0.282** under `family`, against **+0.307** under `cluster`. Two independent
+feature sets now show the same sign flip, so it is a property of the data and the split, not
+of any one representation.
+
+what changed: `src/features_circ.py` deleted as redundant. No new measurement of mine.
+verdict: **keep the circular block.** Earned on both protocols, cheap, and it answers the
+judges' circular-context question directly.
+
+---
+
 ## 2026-12-20 01:30 — an outside audit found a real leak in every score we have quoted
 
 A feature audit done in another tool ([`05-feature-audit-20261219.md`](05-feature-audit-20261219.md),

@@ -31,3 +31,5 @@ artifacts/*
 !artifacts/branches.json
 !artifacts/rank/
 !artifacts/delta/
+!artifacts/cnnpre/
+artifacts/cnnpre/punp_infer_*.npy

@@ -302,6 +302,20 @@ branch, is **AGPL-3.0**, and that propagates to a repository that ships it. We f
 at the start of the lane and did not resolve it; it is a reason the clean fallback is
 branch A alone.
 
+**External MPRA pretraining (`GSE74277`, 42,494 clean 174-nt oligos) gave negative transfer.**
+Measured 20.12 (seed 42, `harness/ml/08-external-pretrain.md`). After stripping constant
+18-nt/20-nt synthetic primers, filtering cryptic DNA promoter and splicing false positives,
+and dropping all 2,323 oligos sharing any 25-mer with our 1,686 training sequences, Stage-1
+pretraining of `BranchCNN` converged cleanly to `val ρ = 0.315` (`AP = 0.495` vs `0.178`
+baseline) on locus-grouped held-out external oligos. Yet fine-tuning that backbone on our
+1,686 sequences scored **worse than training the exact same `BranchCNN` from scratch** on
+every metric (`cluster`: `21.21` vs `24.14`, active `ρ̄ = 0.131` vs `0.197`; `family`:
+`0.80` vs `4.87`, `tcell ρ = +0.081` vs `+0.235`; frozen Stage-1 embeddings + Ridge: `0.61`
+on `family`), and added nothing to the ensemble stack. Simply adding 25× more external MPRA
+rows does not break the `ρ ≈ 0.44` ceiling when the external assay differs in length
+(174-nt linear fragments vs 300–1000-nt circular IRESs) and cell context (single H1299 line
+vs the hepatocyte/myotube/T-cell ITAF contrast).
+
 ---
 
 ## To add as we go
