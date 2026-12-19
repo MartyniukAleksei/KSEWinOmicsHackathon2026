@@ -153,3 +153,37 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# ----------------------------------------------------- the OOF file contract
+# The lane contract (harness/team/01-lanes-final-night.md) fixes the shape at
+# (1686, 3), columns in CELLS order, log2 scale. Our first files were written
+# transposed; these two helpers are the only place that needs to know.
+
+OOF_COLUMNS: tuple[str, ...] = ("mtubes", "tcell", "hepa")
+
+
+def save_oof(path: str, yhat: dict, n_rows: int = 1686) -> None:
+    """Write an OOF matrix in the contracted (rows, cells) orientation."""
+    arr = np.column_stack([np.asarray(yhat[c], dtype=np.float64)
+                           for c in OOF_COLUMNS])
+    if arr.shape != (n_rows, len(OOF_COLUMNS)):
+        raise ValueError(f"{path}: expected {(n_rows, len(OOF_COLUMNS))}, got {arr.shape}")
+    np.save(path, arr)
+
+
+def load_oof(path: str, n_rows: int = 1686) -> dict:
+    """Read an OOF matrix as {cell: vector}, accepting either orientation.
+
+    Transposing silently would be worse than refusing: a (3, 1686) file read as
+    (1686, 3) does not fail, it just scores nonsense.
+    """
+    arr = np.load(path)
+    if arr.shape == (n_rows, len(OOF_COLUMNS)):
+        pass
+    elif arr.shape == (len(OOF_COLUMNS), n_rows):
+        arr = arr.T
+    else:
+        raise ValueError(f"{path}: shape {arr.shape} is neither "
+                         f"{(n_rows, len(OOF_COLUMNS))} nor its transpose")
+    return {c: arr[:, i] for i, c in enumerate(OOF_COLUMNS)}

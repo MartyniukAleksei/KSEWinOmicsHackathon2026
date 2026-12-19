@@ -14,8 +14,9 @@ identity clusters — 1.11 sequences per cluster — so `GroupKFold` on `cluster
 close to a random split. We report a second protocol grouped by taxonomic family, with
 Picornaviridae as its own leave-one-family-out fold, and the gap between the two is the
 honest measure of how much of our score is homology.
-**Measured 19.12 on branch A, five seeds: 35.42 ± 0.11 on cluster, 19.07 ± 0.42 on
-family — a gap of 16.35 points, so the cluster protocol flatters us by 46%.** Per block,
+**Measured 19.12 on branch A, five seeds: 35.42 ± 0.11 on cluster, 19.07 ± 0.42 with
+Picornaviridae held out, and 18.61 ± 0.46 when no family straddles a fold at all — a gap
+of 16.8 points, so the cluster protocol flatters us by 47%.** Per block,
 the family protocol retains 42% of block 1, 49% of block 2 and 65% of block 4: judging
 *whether* an element is active turns out to be largely family recognition, while judging
 *which cell type* prefers it transfers better. Quote both numbers or quote the family one.

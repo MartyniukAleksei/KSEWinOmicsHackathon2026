@@ -161,8 +161,9 @@ def main() -> None:
     print("\n" + "=" * 78)
     print("COMPARISON WITH VARIANT A")
     print("=" * 78)
-    oof_a = np.load("artifacts/oof_variantA.npy")
-    yh_a = {c: oof_a[i] for i, c in enumerate(CELLS)}
+    sys.path.insert(0, "src")
+    from cv import load_oof, save_oof
+    yh_a = load_oof("artifacts/oof_variantA.npy")
     ra = score(as_submission(df, yh_a), truth)
     rho_a = rho_actives(df, yh_a)
     b3p_a = projected_block3(rho_a)
@@ -183,7 +184,7 @@ def main() -> None:
     print(pd.DataFrame(rows).to_string(index=False))
 
     yh = merge(y_act, logit_p, lam)
-    np.save("artifacts/oof_variantG.npy", np.vstack([yh[c] for c in CELLS]))
+    save_oof("artifacts/oof_variantG.npy", yh)
     print("\nSaved artifacts/oof_variantG.npy")
     print(f"Elapsed {time.time() - t0:.0f}s")
 

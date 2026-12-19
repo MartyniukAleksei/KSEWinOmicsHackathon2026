@@ -14,12 +14,42 @@ examples of.
 
 ---
 
+## 2026-12-19 20:34 — branch A under the genuinely family-disjoint protocol
+
+```
+family-CV:   B1  5.51  B2  2.74  B3  0.00  B4 10.36  total 18.61  (5 seeds, +/-0.46)
+```
+
+Compared with the entry below, which reported 19.07 under what the fold file now calls
+`lofo`:
+
+| protocol | families straddling folds | total | spread |
+|---|---:|---:|---:|
+| `cluster` | all of them | 35.42 | ±0.11 |
+| `lofo` — Picornaviridae alone in fold 0, rest by cluster | 40 of 63 | 19.07 | ±0.42 |
+| `family` — family-disjoint throughout | **0 of 63** | **18.61** | ±0.46 |
+
+Fold 0 is identical in the two strict protocols — exactly the 706 Picornaviridae rows — so
+the difference is entirely in folds 1 to 4, where `lofo` still lets homology through.
+Removing that leak costs a further **-0.46**, the same size as the seed spread, so the
+effect is at the edge of what five seeds resolve. It is consistently signed: four of the
+five seeds are lower under `family`.
+
+what changed: nothing in the model. Fold construction only.
+verdict: **quote 18.61 as the floor.** `lofo` stays in the fold file because AGENTS.md
+rule 4 asks for Picornaviridae as its own fold by name, but `family` is the stricter test
+and the one to report against.
+
+---
+
 ## 2026-12-19 19:41 — branch A under both protocols, five seeds — THE NUMBER OF RECORD
 
 ```
 cluster-CV:  B1 13.32  B2  5.76  B3  0.00  B4 16.35  total 35.42  (5 seeds, +/-0.11)
-family-CV:   B1  5.62  B2  2.84  B3  0.00  B4 10.61  total 19.07  (5 seeds, +/-0.42)
+lofo-CV:     B1  5.62  B2  2.84  B3  0.00  B4 10.61  total 19.07  (5 seeds, +/-0.42)
 ```
+This row was reported as `family-CV` when it was measured; it is the `lofo` protocol. The
+family-disjoint number is 18.61, in the entry above.
 
 **Generalisation gap: -16.35 points.** The cluster protocol flatters branch A by 46%.
 

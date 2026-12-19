@@ -18,7 +18,7 @@ import pandas as pd
 
 sys.path.insert(0, "src")
 from config import CELLS, SEEDS  # noqa: E402
-from cv import PROTOCOLS, load_folds  # noqa: E402
+from cv import PROTOCOLS, load_folds, save_oof  # noqa: E402
 from features import build_features  # noqa: E402
 from scoring import score  # noqa: E402
 
@@ -90,8 +90,7 @@ def main() -> None:
             r = score(as_submission(df, oof), truth)
             for k in per_block:
                 per_block[k].append(r[k])
-            np.save(f"artifacts/oof_{pname}_seed{seed}.npy",
-                    np.vstack([oof[c] for c in CELLS]))
+            save_oof(f"artifacts/oof_{pname}_seed{seed}.npy", oof, len(df))
             print(f"  seed {seed}:  B1 {r['block1']:5.2f}  B2 {r['block2']:5.2f}  "
                   f"B3 {r['block3']:5.2f}  B4 {r['block4']:5.2f}  "
                   f"total {r['total']:6.2f}", flush=True)

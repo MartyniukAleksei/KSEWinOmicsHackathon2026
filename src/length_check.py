@@ -20,6 +20,7 @@ from scipy.stats import spearmanr
 from sklearn.model_selection import GroupKFold
 
 sys.path.insert(0, "src")
+from cv import load_oof, save_oof  # noqa: E402
 from features import build_features  # noqa: E402
 from scoring import CELLS, score  # noqa: E402
 
@@ -91,8 +92,7 @@ def main():
     oof_nolen = oof_for(X_nolen, df, folds)
     r_nolen = score(as_submission(df, oof_nolen), truth)
 
-    oof_a = np.load("artifacts/oof_variantA.npy")
-    y_a = {c: oof_a[i] for i, c in enumerate(CELLS)}
+    y_a = load_oof("artifacts/oof_variantA.npy")
     r_a = score(as_submission(df, y_a), truth)
 
     rows = [
@@ -124,8 +124,7 @@ def main():
     print("\nIf the length-only control is ~0 inside strata while the full model is")
     print("clearly positive, the full model carries real sequence signal.")
 
-    np.save("artifacts/oof_nolength.npy",
-            np.vstack([oof_nolen[c] for c in CELLS]))
+    save_oof("artifacts/oof_nolength.npy", oof_nolen)
     print("\nSaved artifacts/oof_nolength.npy")
 
 
