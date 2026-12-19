@@ -16,7 +16,22 @@ runs, and asserts that no sequence was truncated. Length carries signal here
 LICENCE: multimolecule is AGPL-3.0. Weights are downloaded to the HuggingFace
 cache, never into this repository, and nothing here commits them.
 
-Run:  .venv/bin/python work/gpu/embed_rnafm.py --out /path/to/scratch
+The pass costs ~23 minutes on 8 CPU cores, so it is written to resume: progress
+goes to `<out>/rnafm_partial.npz` every `--checkpoint-every` batches, and a
+restart skips the rows already done. Finished caches are left alone unless
+`--force` is given. Write `--out` under `artifacts/` rather than a temp
+directory — `artifacts/*` is gitignored except `oof_*.npy` and `folds.npz`, so
+the caches stay out of commits without being at the mercy of a /tmp sweep.
+
+Run it detached, so it outlives the session that started it:
+
+    setsid nohup .venv/bin/python work/gpu/embed_rnafm.py --out artifacts/embed \\
+      > artifacts/embed_rnafm.log 2>&1 < /dev/null &
+
+A bare `&` leaves the process in the session's process group and it dies with
+the session; `setsid` reparents it. Then poll the log, do not block on the pid.
+
+Run:  .venv/bin/python work/gpu/embed_rnafm.py --out artifacts/embed
 """
 
 from __future__ import annotations
@@ -44,8 +59,20 @@ def main() -> None:
     ap.add_argument("--out", required=True, help="directory for the .npy caches")
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--limit", type=int, default=0, help="debug: first N sequences")
+    ap.add_argument("--checkpoint-every", type=int, default=20,
+                    help="batches between partial-progress saves")
+    ap.add_argument("--force", action="store_true",
+                    help="recompute even if the finished caches are already there")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
+
+    final_last = os.path.join(args.out, "rnafm_last.npy")
+    final_mid = os.path.join(args.out, "rnafm_midlate.npy")
+    partial = os.path.join(args.out, "rnafm_partial.npz")
+    if not args.force and os.path.exists(final_last) and os.path.exists(final_mid):
+        print(f"{final_last} and {final_mid} already exist — nothing to do. "
+              "Pass --force to recompute.")
+        return
 
     import multimolecule  # noqa: F401  (registers the rnafm architecture)
     from transformers import AutoModel, AutoTokenizer
@@ -80,12 +107,27 @@ def main() -> None:
     H = cfg.hidden_size
     out_last = np.zeros((len(seqs), H), dtype=np.float32)
     out_mid = np.zeros((len(seqs), H), dtype=np.float32)
+    done = np.zeros(len(seqs), dtype=bool)
+
+    if not args.force and os.path.exists(partial):
+        with np.load(partial) as z:
+            if z["last"].shape == out_last.shape:
+                out_last, out_mid, done = z["last"], z["midlate"], z["done"]
+                print(f"  resuming from {partial}: {int(done.sum())} rows already done")
+            else:
+                print(f"  ignoring {partial}: built for a different row count")
+
+    def checkpoint() -> None:
+        np.savez(partial + ".tmp.npz", last=out_last, midlate=out_mid, done=done)
+        os.replace(partial + ".tmp.npz", partial)  # atomic: never a half-written cache
 
     t0 = time.time()
     truncated = 0
     with torch.inference_mode():
         for b in range(0, len(order), args.batch):
-            idx = order[b : b + args.batch]
+            idx = np.array([i for i in order[b : b + args.batch] if not done[i]])
+            if idx.size == 0:
+                continue
             batch = [seqs[i] for i in idx]
             enc = tok(batch, return_tensors="pt", padding=True)
             T = enc["input_ids"].shape[1]
@@ -106,13 +148,18 @@ def main() -> None:
             out_mid[idx] = pool(
                 torch.stack([hs[j] for j in midlate_layers]).mean(0), mask
             ).float().numpy()
-            if b % (args.batch * 20) == 0:
-                print(f"  {b + len(idx):5d}/{len(order)}  T={T}  "
+            done[idx] = True
+            if b % (args.batch * args.checkpoint_every) == 0:
+                checkpoint()
+                print(f"  {int(done.sum()):5d}/{len(order)}  T={T}  "
                       f"{time.time() - t0:6.1f}s", flush=True)
 
     assert truncated == 0, f"{truncated} sequences exceeded max_position_embeddings"
-    np.save(os.path.join(args.out, "rnafm_last.npy"), out_last)
-    np.save(os.path.join(args.out, "rnafm_midlate.npy"), out_mid)
+    assert done.all(), f"{int((~done).sum())} rows were never computed"
+    np.save(final_last, out_last)
+    np.save(final_mid, out_mid)
+    if os.path.exists(partial):
+        os.remove(partial)
     print(f"\nwrote {out_last.shape} and {out_mid.shape} to {args.out} "
           f"in {time.time() - t0:.1f}s")
 

@@ -24,7 +24,14 @@ Feature sets:
 Nothing here reads family / taxonomy / organism / cluster / log2_* / active_* as
 an input. Seed 42 throughout.
 
-Run:  .venv/bin/python work/gpu/eval_embed.py --emb /path/to/scratch
+Each (protocol, set) result is appended to `--results` as soon as it is scored,
+and a restart skips the pairs already in that file, so the hour of LightGBM this
+costs survives an interrupted session. Run it detached:
+
+    setsid nohup .venv/bin/python work/gpu/eval_embed.py --emb artifacts/embed \\
+      > artifacts/eval_embed.log 2>&1 < /dev/null &
+
+Run:  .venv/bin/python work/gpu/eval_embed.py --emb artifacts/embed
 """
 
 from __future__ import annotations
@@ -129,7 +136,15 @@ def main() -> None:
     ap.add_argument("--sets", nargs="+", default=None)
     ap.add_argument("--save-oof", action="store_true",
                     help="write artifacts/oof_s4_<set>_<protocol>.npy")
+    ap.add_argument("--results", default="artifacts/s4_mc_results.csv",
+                    help="scores are appended here and reread on restart")
     args = ap.parse_args()
+
+    prior = (pd.read_csv(args.results) if os.path.exists(args.results)
+             else pd.DataFrame(columns=["protocol", "set"]))
+    already = set(zip(prior.protocol, prior["set"]))
+    if already:
+        print(f"resuming: {len(already)} (protocol, set) pairs already in {args.results}")
 
     df = pd.read_csv(TRAIN_TSV, sep="\t")
     truth = df[["guid"] + [f"log2_{c}" for c in CELLS]]
@@ -150,12 +165,15 @@ def main() -> None:
     }
     names = args.sets or list(recipes)
 
-    rows = []
+    rows = prior.to_dict("records")
     for pname in args.protocols:
         folds = load_folds(protocol=pname, guids=df.guid.to_numpy())
         print(f"\n{'=' * 78}\nPROTOCOL {pname}  ({len(folds)} folds, "
               f"sizes {[len(v) for _, v in folds]})\n{'=' * 78}", flush=True)
         for name in names:
+            if (pname, name) in already:
+                print(f"  {name:11s} already measured, skipped", flush=True)
+                continue
             kind, X = recipes[name]
             t0 = time.time()
             oof = (oof_lgb if kind == "lgb" else oof_ridge)(X, df, folds)
