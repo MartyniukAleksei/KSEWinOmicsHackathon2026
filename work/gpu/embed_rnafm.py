@@ -23,13 +23,14 @@ restart skips the rows already done. Finished caches are left alone unless
 directory — `artifacts/*` is gitignored except `oof_*.npy` and `folds.npz`, so
 the caches stay out of commits without being at the mercy of a /tmp sweep.
 
-Run it detached, so it outlives the session that started it:
+Run it detached, so it outlives the session that started it. A bare `&` leaves
+the process in the caller's process group and it dies with the caller, and macOS
+ships no `setsid(1)`, so make the setsid call from Python:
 
-    setsid nohup .venv/bin/python work/gpu/embed_rnafm.py --out artifacts/embed \\
-      > artifacts/embed_rnafm.log 2>&1 < /dev/null &
+    .venv/bin/python work/gpu/detach.py artifacts/embed_rnafm.log \\
+      .venv/bin/python -u work/gpu/embed_rnafm.py --out artifacts/embed
 
-A bare `&` leaves the process in the session's process group and it dies with
-the session; `setsid` reparents it. Then poll the log, do not block on the pid.
+Then poll the log; do not block on the pid.
 
 Run:  .venv/bin/python work/gpu/embed_rnafm.py --out artifacts/embed
 """
