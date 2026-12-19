@@ -245,6 +245,47 @@ block 3 is spelled out as projected. Always both protocols, never one.
 
 ---
 
+## 2026-12-20 00:35 — circular folding works, and I duplicated it badly before noticing
+
+A teammate had already shipped `src/circ_bpp_features.py` and `src/branch_circ_bpp.py`. I
+wrote `src/features_circ.py` without checking the repository first and it was a strict
+subset of theirs — circular thermodynamics and circular-minus-linear deltas, where theirs
+adds the OpenVaccine positional statistics from the pair-probability matrix (`p_max`,
+`p_2nd`, `p_gap`, `p_nb`, `p_ent`, `p_span`, aggregated globally and by 5'/core/3' region)
+and a better structural delta, `circ_ss_hamming_diff`. Mine is deleted. **Grep before
+writing a feature module; three people are committing to this repository tonight.**
+
+Scored their OOF with our scorer. Their branch is base features **plus** the circular block,
+under the same outer-fold early stopping as branch A's figures, so the comparison is like
+for like:
+
+| protocol | branch A | A + circular/bpp | gain |
+|---|---:|---:|---:|
+| `cluster` | 35.22 | **36.08** | **+0.86** |
+| `family` | 18.78 | **18.94** | +0.16 |
+
+Positive on both, mostly on `cluster`. The reasoning holds up: a circle has no free ends, so
+the insert's 5' and 3' regions are adjacent and can pair, which is exactly where our
+strongest linear features look. It is also the only thing in our pipeline that matches the
+assay's own geometry, and no published IRES model does it — all of them assume linear mRNA.
+That makes it a presentation point as well as a scoring one.
+
+**Integration warning for S1.** Their OOF carries `NaN` in the 88 rows where `log2_hepa` is
+missing, exactly matching the unmeasured rows. That is defensible, but `scoring.score`
+rejects non-finite values outright, so a blend that reads these files will fail rather than
+degrade. Either fill those rows before blending or teach the blend to mask them.
+
+The tcell inversion reproduces here from a completely different feature set: rho among true
+actives is **-0.282** under `family`, against **+0.307** under `cluster`. Two independent
+feature sets now show the same sign flip, so it is a property of the data and the split, not
+of any one representation.
+
+what changed: `src/features_circ.py` deleted as redundant. No new measurement of mine.
+verdict: **keep the circular block.** Earned on both protocols, cheap, and it answers the
+judges' circular-context question directly.
+
+---
+
 ## 2026-12-20 01:30 — an outside audit found a real leak in every score we have quoted
 
 A feature audit done in another tool ([`05-feature-audit-20261219.md`](05-feature-audit-20261219.md),
