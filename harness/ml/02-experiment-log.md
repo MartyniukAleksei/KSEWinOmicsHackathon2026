@@ -15,6 +15,49 @@ examples of.
 
 ---
 
+## 2026-12-19 23:45 — M5, the bonus single-cell specialists, both protocols
+
+Not the main model: the optional bonus, blocks 1-3 only, **3 points a block, 9 a cell**,
+on one cell type the organisers name later. Three specialists, one pipeline, cell type a
+parameter. `src/bonus.py`, weights in `artifacts/bonus/`, full write-up in
+[`04-m5-bonus-specialists.md`](04-m5-bonus-specialists.md).
+
+```
+cluster-CV:  mtubes 2.05+/-0.06   tcell 3.60+/-0.07   hepa 3.65+/-0.06   (of 9, 5 seeds)
+family-CV:   mtubes 0.29+/-0.16   tcell 0.00+/-0.00   hepa 2.96+/-0.07   (of 9, 5 seeds)
+```
+Against the shipped branch's own column, same folds, same seeds, identical calibration:
+**+0.23 / +0.45 / +0.11** on cluster, **-0.16 / 0.00 / +0.08** on family.
+
+what changed: three heads per cell (full-range regressor, activity classifier,
+actives-only regressor), mixed as `(1-t)z(full) + t z(act) + l z(logit)` with `t`, `l`
+and the calibration scale chosen **per cell** and **out of fold**. The shipped model must
+hold those common across cell types or block 4 collapses; a specialist has no block 4.
+
+Two findings that are not about the bonus:
+
+**The family protocol does not measure mtubes or tcell.** 204 of 207 myotube actives and
+297 of 300 tcell actives are Picornaviridae, i.e. family fold 0 entirely. Fold 0 trains on
+**3** actives; folds 1-4 hold 0, 1, 2 and 0 actives to validate on, and blocks 2-3 see
+actives only. The control: branch A's own column on the same folds scores 0.45 and 0.00.
+Both collapse together. Quote those two as *unmeasurable*, not as model ability. Hepa,
+whose actives spread across families, keeps 81% of its cluster score — that is what a real
+family number looks like.
+
+**Our training proxy understates block 3 for every branch.** Constant-kappa RMSE on
+*training* actives is 0.661 / 0.768 / 0.435 against leaflet `R_hi` 0.491 / 0.698 / 0.386,
+so block 3 pays nothing until rho among actives exceeds 0.67 / 0.44 / 0.45. The bonus lane
+reaches 0.244 / 0.478 / 0.503 and so scores a measured block 3 for tcell (0.204/5) and hepa
+(0.114/5) — the only non-zero measured block 3 anywhere in the repository.
+
+verdict: **keep, and submit the bonus if the named cell type is tcell or hepa.** The gain
+over the main model is real, consistently signed and small. A defect found by
+`src/check_oof.py` and fixed: an unguarded calibration scale on a near-empty fold produced
+RMSE 534.664 and a **-0.54** correlation with the truth on tcell/family. Guarded now;
+cluster numbers byte-identical after the fix.
+
+---
+
 ## 2026-12-19 20:28 — the shipped model on both protocols, and the nested check
 
 The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice**, on the
