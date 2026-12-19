@@ -23,3 +23,11 @@ artifacts/*
 !artifacts/folds.npz
 # Shipped model: predict.py cannot run without these.
 !artifacts/final/
+# The shipped ensemble. predict.py registers the rank and delta branches, so
+# without the config and these boosters it silently falls back to lightgbm-only
+# — with an `s` derived for the three-branch blend, which is the wrong scale for
+# one branch. That is strictly worse than before the branches existed, so these
+# are tracked. 6.6 MB total.
+!artifacts/branches.json
+!artifacts/rank/
+!artifacts/delta/

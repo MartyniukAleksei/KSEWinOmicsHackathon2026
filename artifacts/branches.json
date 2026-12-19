@@ -1,0 +1,21 @@
+{
+  "_comment": [
+    "Shipped ensemble, 20.12.2026. Equal weights, z-scored per column, chosen on",
+    "out-of-fold matrices under BOTH protocols and never fitted:",
+    "  cluster  M0 36.45 -> lgbm+rank+delta 36.72",
+    "  family   A  18.09 -> lgbm+rank+delta 27.33   (M0's own family figure is 16.65)",
+    "Weights are 1/1/1 on purpose. A nested check showed that greedy weight",
+    "selection does NOT generalise under the family protocol: optimistic 30.28,",
+    "nested 17.43, because fold 0 holds out Picornaviridae and picks a different",
+    "composition from folds 1-4. Fixed equal weights are the only honest choice.",
+    "cnn is registered and measured but left out: +0.10 family, -0.35 cluster.",
+    "See harness/ml/02-experiment-log.md 2026-12-20 03:20."
+  ],
+  "branches": [
+    {"name": "lgbm",  "kind": "lightgbm", "weight": 1.0, "required": true,  "zscore": true},
+    {"name": "rank",  "kind": "rank",     "weight": 1.0, "required": false, "zscore": true,
+     "ckpt_dir": "artifacts/rank"},
+    {"name": "delta", "kind": "delta",    "weight": 1.0, "required": false, "zscore": true,
+     "ckpt_dir": "artifacts/delta"}
+  ]
+}

@@ -21,10 +21,16 @@ list of sequences into one log2 prediction per cell type:
 
 Branches are registered by kind (`lightgbm`, `rnafm`, ...) and selected by a
 config, never hard-coded: see `harness/ml/05-branch-interface.md`. The blend of
-their log2 outputs, the shared-scale calibration (`s = 0.20`, derived
+their log2 outputs, the shared-scale calibration (`s = 0.29`, derived
 analytically as rho * R_hi) and the log2 -> ratio conversion are shared and
 identical for every branch, so adding a branch cannot change how the output is
 scaled.
+
+`s` is derived for the ENSEMBLE THAT SHIPS, not for any one branch: z-scoring
+several branches and averaging them narrows the spread, so a value that was
+right for `lightgbm` alone is too small for a three-branch blend. Change the
+branch set and `s` has to be re-derived from a real run of this script — see
+`harness/ml/05-branch-interface.md`.
 
 With no config file present exactly one branch runs, `lightgbm`, and the output
 is bit-for-bit what it was before branches existed.
@@ -245,6 +251,24 @@ def _make_lightgbm(**spec):
 @register_branch("rnafm")
 def _make_rnafm(**spec):
     from branch_rnafm import make_branch  # torch stays out of this module
+    return make_branch(**spec)
+
+
+@register_branch("rank")
+def _make_rank(**spec):
+    from branch_rank import make_rank_branch
+    return make_rank_branch(**spec)
+
+
+@register_branch("delta")
+def _make_delta(**spec):
+    from branch_rank import make_delta_branch
+    return make_delta_branch(**spec)
+
+
+@register_branch("cnn")
+def _make_cnn(**spec):
+    from branch_cnn import make_branch  # torch stays out of this module
     return make_branch(**spec)
 
 

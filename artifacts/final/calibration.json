@@ -8,7 +8,7 @@
   "lambda": 0.1,
   "nu_shared": 1.5,
   "nu_cell": 0.6,
-  "s": 0.2,
+  "s": 0.29,
   "kappa": {
     "mtubes": 0.8518,
     "tcell": 1.0658,
@@ -2283,5 +2283,6 @@
       "n_train": 895,
       "mb": 0.51
     }
-  }
+  },
+  "s_note": "derived as rho*R_hi for the SHIPPED ENSEMBLE lgbm+rank+delta, measured on its own output (std among actives 0.1066/0.1171/0.1592 at s=0.24), not for any single branch. z-scoring three branches and averaging them narrows the spread, so the single-branch value does not carry over - this was checked rather than assumed. Maximin over both rho regimes (cluster 0.328/0.385/0.514, family 0.341/0.332/0.352): projected block 3 is 1.65/1.06 at s=0.24, 1.76/1.06 at 0.29, 1.80/0.99 at 0.34, 1.44/0.72 at 0.48. Flat between 0.27 and 0.34. NEVER picked by a grid on the training proxy, which reads block 3 as 0.000 at every s. If the branch set changes, re-derive: see harness/ml/06-plateau-diagnosis.md 11-12."
 }

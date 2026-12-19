@@ -99,7 +99,7 @@ S_GRID = ([0.002, 0.005, 0.01, 0.015, 0.02, 0.03, 0.04]
 # is derived instead. 0.20, flat between 0.14 and 0.26, and ahead at both ends of
 # the rho uncertainty — it is not a bet on which protocol the benchmark resembles.
 # Heorhii, origin/main 032fdd4. Do not replace this with a search.
-S_SHARED = 0.20
+S_SHARED = 0.29
 
 FOLDS_NPZ = "artifacts/folds.npz"
 
