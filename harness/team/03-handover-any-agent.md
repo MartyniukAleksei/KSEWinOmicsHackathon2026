@@ -147,8 +147,10 @@ OOF писати через `cv.save_oof(path, {cell: vector})` — форма `
 
 **Смуга S4, M1 — заморожені ембединги RNA-FM.** Середовище готове: `torch` 2.8.0,
 `multimolecule` 0.2.3, `transformers` 5.27.1, ваги `multimolecule/rnafm` завантажені
-(380 МБ, revision `7d6e73ad3b48e042b378f9a788a56ccb4d573a27`). **Ембедингів ще не
-пораховано.** Скрипти в git попри `work/*` у `.gitignore`:
+(380 МБ, revision `7d6e73ad3b48e042b378f9a788a56ccb4d573a27`). **Ембединги пораховано**
+19.12 о 20:31, локально на CPU: `artifacts/embed/rnafm_last.npy` і `rnafm_midlate.npy`,
+обидва `(1686, 640)`, скінченні. Лишилось оцінити їх на двох протоколах.
+Скрипти в git попри `work/*` у `.gitignore`:
 
 ```
 setsid nohup .venv/bin/python work/gpu/embed_rnafm.py --out artifacts/embed > artifacts/embed_rnafm.log 2>&1 < /dev/null &

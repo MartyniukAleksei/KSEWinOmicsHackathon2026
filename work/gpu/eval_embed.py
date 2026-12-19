@@ -28,8 +28,8 @@ Each (protocol, set) result is appended to `--results` as soon as it is scored,
 and a restart skips the pairs already in that file, so the hour of LightGBM this
 costs survives an interrupted session. Run it detached:
 
-    setsid nohup .venv/bin/python work/gpu/eval_embed.py --emb artifacts/embed \\
-      > artifacts/eval_embed.log 2>&1 < /dev/null &
+    .venv/bin/python work/gpu/detach.py artifacts/eval_embed.log \\
+      .venv/bin/python -u work/gpu/eval_embed.py --emb artifacts/embed --save-oof
 
 Run:  .venv/bin/python work/gpu/eval_embed.py --emb artifacts/embed
 """
@@ -37,6 +37,7 @@ Run:  .venv/bin/python work/gpu/eval_embed.py --emb artifacts/embed
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 
@@ -131,7 +132,8 @@ def rho_actives(df: pd.DataFrame, yhat: dict) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--emb", required=True, help="directory holding rnafm_*.npy")
+    ap.add_argument("--emb", default="artifacts/embed",
+                    help="directory holding rnafm_last.npy and rnafm_midlate.npy")
     ap.add_argument("--protocols", nargs="+", default=["cluster", "family"])
     ap.add_argument("--sets", nargs="+", default=None)
     ap.add_argument("--save-oof", action="store_true",
@@ -191,6 +193,7 @@ def main() -> None:
             if args.save_oof:
                 save_oof(f"artifacts/oof_s4_{name.replace('+', '_')}_{pname}.npy",
                          oof, len(df))
+            pd.DataFrame(rows).to_csv(args.results, index=False)
 
     out = pd.DataFrame(rows)
     print(f"\n{'=' * 78}\nSUMMARY (seed {SEED})\n{'=' * 78}")
