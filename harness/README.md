@@ -31,6 +31,10 @@ or a teammate starting cold gets up to speed by reading one directory.
 - `biology/01-heorhii-ires-type-tropism.md` — evidence that the hepatocyte
   anticorrelation is IRES class tropism rather than an artifact. Snapshot, 19.12.
 - `presentation/limitations.md` — seeded with what we already know. **Living document.**
+- `common/02-strategy-19dec-evening.md` — стратегія фінальної ночі: порівняння двох
+  комплектів пропозицій, десять ухвалених рішень, розклад на 15.5 год, смуги. **19.12, 18:35.**
+- `team/01-lanes-final-night.md` — брифи смуг S1–S5, які можна віддавати виконавцям як є,
+  і спільний контракт OOF. **Читати перед тим, як почати працювати.**
 
 `common/01-case-brief.md` was exported from a Claude Doc; one architecture diagram did not
 survive the export and shows as a text placeholder. The model inventory table beside it is
