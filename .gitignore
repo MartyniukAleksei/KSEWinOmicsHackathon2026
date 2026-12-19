@@ -21,3 +21,5 @@ artifacts/*
 !artifacts/oof_*.npy
 # Every lane depends on the shared fold assignment, so it is tracked.
 !artifacts/folds.npz
+# Shipped model: predict.py cannot run without these.
+!artifacts/final/
