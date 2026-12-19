@@ -15,7 +15,20 @@ Submission/  submission_template.csv             empty submission template
              scoring_leaflet.pdf                 exact scoring formulas and constants
 Extension datasets/
   extension_rnaseq/                              bulk RNA-seq profiles of the three cell types
+
+src/         the pipeline; predict.py is the entry point for the main task
+artifacts/   shipped weights (final/ main model, bonus/ hepa specialist) and OOF matrices
+SOLUTION.md  what the code does and how to run it
+BONUS.md     the bonus deliverable: hepa specialist, both protocols, limitations
+harness/     accumulated context: case brief, biology, experiment log, limitations
 ```
+
+**Where the measurement history lives.** Every hypothesis anyone on the team tested, with
+its score under both CV protocols, is in
+[`harness/ml/02-experiment-log.md`](harness/ml/02-experiment-log.md) — newest first, one
+block per run, including the ones that failed. The out-of-fold prediction matrices behind
+those numbers are tracked in `artifacts/oof_*.npy`, so any figure in the log can be
+recomputed without refitting. Start there before repeating an experiment.
 
 ## Team workflow
 
