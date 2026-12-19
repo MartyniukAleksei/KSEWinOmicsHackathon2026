@@ -19,3 +19,5 @@ work/colab/*
 # OOF predictions are the team's shared contract for stacking, so they are tracked.
 artifacts/*
 !artifacts/oof_*.npy
+# Every lane depends on the shared fold assignment, so it is tracked.
+!artifacts/folds.npz

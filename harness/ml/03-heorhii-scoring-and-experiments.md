@@ -191,8 +191,7 @@ pretrained branches.
 
 ## 4. The length dependence
 
-Full write-up was in `docs/ARCHITECTURE.md` section 17; the biological reading is in
-the biology note. The ML facts:
+The biological reading is in [`../biology/01-heorhii-ires-type-tropism.md`](../biology/01-heorhii-ires-type-tropism.md). The ML facts:
 
 `[measured]`
 

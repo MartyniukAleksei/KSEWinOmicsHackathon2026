@@ -15,7 +15,6 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupKFold
 
 # ---------------------------------------------------------------- cell types
 
@@ -80,46 +79,26 @@ N_FOLDS: int = 5
 HELD_OUT_FAMILIES: tuple[str, ...] = ("Picornaviridae",)
 
 
-def cluster_folds(df: pd.DataFrame, n_folds: int = N_FOLDS) -> list:
-    """GroupKFold on sequence-identity cluster.
+# Fold construction lives in cv.py (lane S2) and is materialised once into
+# artifacts/folds.npz. Re-exported here so older callers keep working; new code
+# should use cv.load_folds, which also verifies the row order.
+from cv import (  # noqa: E402,F401
+    HELD_OUT_FAMILIES, PROTOCOLS, as_splits, cluster_fold_ids, family_fold_ids,
+    load_folds, lofo_fold_ids,
+)
 
-    Caution, and the reason rule 4 asks for the family protocol too: 1686
-    sequences fall into 1522 clusters, 1.11 per cluster, so this is close to a
-    random split and will flatter you.
+
+def cluster_folds(df, n_folds: int = N_FOLDS):
+    """Deprecated: use cv.load_folds(protocol="cluster")."""
+    return as_splits(cluster_fold_ids(df, n_folds))
+
+
+def family_folds(df, n_folds: int = N_FOLDS):
+    """Deprecated, and misnamed: this is the `lofo` protocol, not `family`.
+
+    Under `lofo` only the held-out families get a fold of their own and the rest
+    is split by cluster, so 40 of 63 families still straddle folds. The `family`
+    protocol in cv.py is family-disjoint throughout. Our published 19.07 was
+    measured here, i.e. under the weaker of the two.
     """
-    idx = np.arange(len(df))
-    return list(GroupKFold(n_splits=n_folds).split(idx, groups=df.cluster.to_numpy()))
-
-
-def family_folds(df: pd.DataFrame,
-                 held_out: tuple[str, ...] = HELD_OUT_FAMILIES,
-                 n_folds: int = N_FOLDS) -> list:
-    """Leave-one-family-out for the named families, grouped folds for the rest.
-
-    Each held-out family becomes one fold on its own, so a model that has
-    learned "this family looks like this" cannot carry that across the split.
-    Everything else, unannotated rows included, is split by GroupKFold on
-    cluster into the remaining folds.
-    """
-    fam = df.family.fillna("__unannotated__").to_numpy()
-    idx = np.arange(len(df))
-    folds = []
-    taken = np.zeros(len(df), dtype=bool)
-
-    for f in held_out:
-        m = fam == f
-        if m.sum() == 0:
-            continue
-        folds.append((idx[~m], idx[m]))
-        taken |= m
-
-    rest = idx[~taken]
-    if rest.size:
-        k = max(2, n_folds - len(folds))
-        sub = GroupKFold(n_splits=k).split(rest, groups=df.cluster.to_numpy()[rest])
-        for tr, va in sub:
-            folds.append((np.concatenate([rest[tr], idx[taken]]), rest[va]))
-    return folds
-
-
-PROTOCOLS = {"cluster": cluster_folds, "family": family_folds}
+    return as_splits(lofo_fold_ids(df, HELD_OUT_FAMILIES, n_folds))

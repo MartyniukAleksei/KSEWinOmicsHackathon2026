@@ -17,7 +17,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, "src")
-from config import CELLS, PROTOCOLS, SEEDS  # noqa: E402
+from config import CELLS, SEEDS  # noqa: E402
+from cv import PROTOCOLS, load_folds  # noqa: E402
 from features import build_features  # noqa: E402
 from scoring import score  # noqa: E402
 
@@ -61,6 +62,14 @@ def as_submission(df: pd.DataFrame, yhat: dict) -> pd.DataFrame:
 
 
 def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--protocols", nargs="+", default=list(PROTOCOLS),
+                    choices=list(PROTOCOLS),
+                    help="which fold sets from artifacts/folds.npz to run")
+    args = ap.parse_args()
+
     df = pd.read_csv("Data/WinOmicsHack_YP_IRES_train.tsv", sep="\t")
     truth = df[["guid"] + [f"log2_{c}" for c in CELLS]]
     X = build_features(df.sequence.tolist(), use_structure=True,
@@ -68,8 +77,8 @@ def main() -> None:
 
     summary: dict[str, dict[str, list]] = {}
 
-    for pname, builder in PROTOCOLS.items():
-        folds = builder(df)
+    for pname in args.protocols:
+        folds = load_folds(protocol=pname, guids=df.guid.to_numpy())
         sizes = [len(va) for _, va in folds]
         print(f"\n{'=' * 72}\nPROTOCOL {pname}  —  {len(folds)} folds, "
               f"validation sizes {sizes}\n{'=' * 72}", flush=True)
@@ -99,9 +108,13 @@ def main() -> None:
             f"B{p[0]} {float(p[1:]):5.2f}" for p in parts)
             + f"  total {tot.mean():6.2f}  ({len(SEEDS)} seeds, +/-{tot.std():.2f})")
 
-    c, f = summary["cluster"]["total"], summary["family"]["total"]
-    print(f"\ngeneralisation gap, cluster -> family: "
-          f"{np.mean(f) - np.mean(c):+.2f} points")
+    if "cluster" in summary:
+        base = float(np.mean(summary["cluster"]["total"]))
+        for pname, pb in summary.items():
+            if pname == "cluster":
+                continue
+            print(f"\ngap, cluster -> {pname}: "
+                  f"{float(np.mean(pb['total'])) - base:+.2f} points")
 
 
 if __name__ == "__main__":
