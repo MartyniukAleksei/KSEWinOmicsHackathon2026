@@ -1,0 +1,33 @@
+name: ires-circrna
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+      - numpy==2.5.5
+      - pandas==3.1.2
+      - scipy==1.18.1
+      - scikit-learn==1.10.0
+      - lightgbm==4.7.0
+      - xgboost==3.4.1
+      - ViennaRNA==2.8.0
+      - pyarrow==26.0.1
+
+# Reproducibility notes
+#
+# Seed is fixed at 42 everywhere; the cross-validation split is
+# GroupKFold(n_splits=5) over the `cluster` column. Both are defined once,
+# in src/baseline.py, and every branch must reuse them or the out-of-fold
+# predictions cannot be stacked.
+#
+# macOS without Homebrew: LightGBM and XGBoost ship dylibs whose rpath points
+# only at /opt/homebrew and /opt/local, so they fail to load libomp. A symlink
+# next to the library does not help, because the rpath has no @loader_path.
+# Borrow the copy that ships inside the scikit-learn wheel:
+#
+#   SP="$PWD/.venv/lib/python3.12/site-packages"
+#   install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/lightgbm/lib/lib_lightgbm.dylib"
+#   install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/xgboost/lib/libxgboost.dylib"
+#
+# Linux and Colab need none of this.
