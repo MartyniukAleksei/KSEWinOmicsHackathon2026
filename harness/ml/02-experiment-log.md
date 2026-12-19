@@ -14,6 +14,53 @@ examples of.
 
 ---
 
+## 2026-12-19 21:12 — the shipped model is over-compressed; a shared rescale is free
+
+Not a new model. Ran the shipped `src/predict.py` end to end on 200 real training
+sequences, stratified by length from 300 to 926 nt, to check the deliverable rather than
+the branch.
+
+**What is right.** The calibration is centred on kappa almost exactly — the offset of the
+prediction mean over the true actives is -0.007 / -0.006 / +0.004. Ranking is intact,
+`std(delta) > 0` on all three pairs, and a repeat run is byte-identical.
+
+**What is left on the table.** Predictions among actives have std 0.061 / 0.069 / 0.032.
+The amplitude that minimises block 3 is `rho * R_hi`, because the leaflet defines `R_hi`
+as the constant-kappa error on the benchmark actives, which is the spread of the truth
+there. At the rho we actually measure out of fold that target is 0.096 / 0.216 / 0.180,
+so the shipped output is **1.6x to 5.7x too compressed**.
+
+Per-cell multipliers would fix it exactly and cost more than they gain: measured earlier,
+per-cell scales buy +1.28 on block 3 and lose -1.92 on block 4. A **single shared**
+multiplier leaves blocks 1, 2 and 4 untouched — verified here, byte-identical at every m
+tried, which is the separation theorem holding on real output:
+
+| shared m | B1 | B2 | B3 (in-sample) | B4 |
+|---:|---:|---:|---:|---:|
+| 1.00 (shipped) | 20.472 | 17.065 | 1.063 | 20.781 |
+| 4.25 | 20.472 | 17.065 | 5.808 | 20.781 |
+| 5.00 | 20.472 | 17.065 | 7.195 | 20.781 |
+
+**Read the in-sample block 3 as an upper bound, not a forecast.** These rows were in the
+training set, so rho among actives is 0.98-0.99 here and the amplitude that suits that rho
+is far larger than the one that suits the benchmark. Projected analytically at the
+out-of-fold rho, with b = 0:
+
+```
+block 3:  0.53 / 15 as shipped  ->  1.05 / 15 at m = 4.25     gain +0.52
+```
+
+The optimum is flat between m = 3.5 and m = 5 (1.01 to 1.05), so the exact value does not
+matter much; being at m = 1 does.
+
+what changed: nothing yet. One scalar in `artifacts/final/calibration.json`, lane S1's file.
+verdict: **worth taking — half a point for a one-line change, with blocks 1, 2 and 4
+provably unaffected.** The direction holds under every rho we have measured: the shipped
+output is too compressed, never too wide. If the benchmark's rho turns out higher than our
+estimate, a larger m would be better still.
+
+---
+
 ## 2026-12-19 20:34 — branch A under the genuinely family-disjoint protocol
 
 ```
