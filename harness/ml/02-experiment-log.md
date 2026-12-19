@@ -127,6 +127,65 @@ verdict: **keep.** Quote 38.30 / 17.20, and quote both.
 
 ---
 
+## 2026-12-20 00:20 — M-C reported: frozen RNA-FM says no on rho, yes on cross-family robustness
+
+Lane S4 step 1 is done and I verified its three load-bearing claims against our own scorer
+rather than taking the report on trust. All three hold:
+
+```
+family protocol, seed 42
+  branch A          B1 5.43  B2 2.43  B4 10.23   sum 18.09
+  A + both poolings B1 6.21  B2 2.56  B4 11.11   sum 19.88   +1.79
+```
+
+14 OOF files, every one `(1686, 3)`. Full table in
+[`04-s4-frozen-rnafm-embeddings.md`](04-s4-frozen-rnafm-embeddings.md).
+
+**The headline answer is no.** Frozen `multimolecule/rnafm` embeddings do not raise rho among
+the true actives on any cell type under either protocol — which was the question the lane
+existed to settle, and it matches the published pattern that frozen nucleotide-model
+embeddings lose to k-mer baselines on small datasets. Block 2 actually *falls*, 2.74 to 2.43.
+
+**But they are not worthless, and the shape of the gain is the interesting part.** Under
+`family` the embeddings add +1.70 ± 0.10 over three paired seeds, and every point of it is
+block 1 (+1.06) and block 4 (+0.96). Under `cluster` they cost −0.45. So the embeddings carry
+something that survives a family boundary and that our k-mer features do not, while adding
+nothing at all to the ranking of actives. That is cross-family robustness, not signal
+strength, and the trade is S1's call at integration: `artifacts/oof_s4_A_both_family.npy`.
+
+Two findings from the lane worth more than the verdict:
+
+**1. Pool the middle, not the end.** `midlate` beat `last` consistently — 24.6 against 21.4
+on cluster, 13.1 against 7.0 on family. Anyone returning to this model family should not use
+the final layer.
+
+**2. The tcell result is alarming and is not an embedding finding.** Branch A's own rho among
+true actives for tcell is **-0.252** under the family protocol (verified; -0.25 to -0.34 in
+every variant the lane ran). Off-family, our T-cell ranking of actives is *anti-correlated*
+with the truth, and block 2 for tcell is being floored at zero by the scorer rather than
+earned. Under `cluster` the same quantity is +0.324. A ranking that inverts across a family
+boundary is the signature of family identity wearing a disguise — the same mechanism the
+length investigation exposed, but sharper, because here it changes sign rather than merely
+weakening. **This is the sharpest open problem we have.**
+
+Nothing truncated: `max_position_embeddings` is 1026 against 1002 tokens for a 1000 nt
+sequence, asserted per batch. No GPU, no CU: the forward pass over 1686 sequences took
+22.5 min on 8 CPU cores.
+
+Dependency pin, for whoever reproduces it: `multimolecule` 0.2.3 imports only under torch
+2.8.0 and transformers 5.27.1 with `kernels` absent — newer torch drops `torch.jit.script`
+and transformers < 5 lacks `transformers.initialization`, and both fail at import. Verified
+afterwards that numpy, pandas, scipy, sklearn and lightgbm are unchanged.
+
+Licence: AGPL-3.0, no weights committed, caches gitignored. **Moot while the answer is no** —
+but if anyone takes the family gain, it has to be decided before the code ships.
+
+what changed: M-B and M-E not started; the brief's order is hard and step 1 said no.
+verdict: **do not pursue frozen embeddings for rho.** Hand the family OOF to S1 as an
+optional robustness term. Spend remaining time on the tcell inversion, not on M-B.
+
+---
+
 ## 2026-12-19 22:48 — a third of the blend gain was selection optimism
 
 `nu_shared` and `nu_cell` were chosen by sweeping them on the same out-of-fold matrix the
