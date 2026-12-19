@@ -13,6 +13,8 @@ Task/        Winter Omics Hackathon — IRES for circRNA CellTypes-UpdatedScorin
 Data/        WinOmicsHack_YP_IRES_train.tsv      MPRA training set (organizer-provided)
 Submission/  submission_template.csv             empty submission template
              scoring_leaflet.pdf                 exact scoring formulas and constants
+Extension datasets/
+  extension_rnaseq/                              bulk RNA-seq profiles of the three cell types
 ```
 
 ## Data
@@ -39,6 +41,28 @@ types: **mtubes** (myotubes), **tcell**, **hepa** (hepatocytes).
 | `n_celltypes_active`, `n_celltypes_measured`        | summary counts                                                    |
 | `organism`, `approx_organism`, `family`, `taxonomy` | inferred annotation (should be checked)                           |
 
+
+### Extension dataset — `Extension datasets/extension_rnaseq/`
+
+Bulk RNA-seq baseline profiles for the three cell types, as a source of cell-type descriptors.
+**Optional**: it changes nothing about the task, the benchmark or the scoring.
+
+| cell type    | submission column | GEO series | samples | material                                                       |
+| ------------ | ----------------- | ---------- | ------- | -------------------------------------------------------------- |
+| myotubes     | `rel_mtubes`      | GSE81965   | 5       | donor muscle precursor cells differentiated in vitro, 0 h       |
+| hepatocytes  | `rel_hepa`        | GSE146023  | 3       | cryopreserved primary human hepatocytes, day 4 in culture       |
+| CD8+ T cells | `rel_tcell`       | GSE245739  | 5       | primary CD8+ T cells, 5 donors, control construct, unstimulated |
+
+13 samples over 39,376 genes. These are NCBI's uniformly computed GEO counts — one pipeline,
+one reference, one set of row identifiers — so the three matrices concatenate directly. Rows
+are Entrez GeneIDs, columns are GSM accessions.
+
+Files: per-cell-type count matrices, `counts_all_celltypes.tsv` (all 13 samples),
+`sample_metadata.tsv`, `gene_info.tsv` (GeneID to symbol) and `README_extension_rnaseq.md`,
+which covers the caveats. In short: the counts are **raw** — normalise (CPM, TMM, DESeq2 size
+factors) before comparing anything, as sequencing depth differs between the series — the
+purpose is **qualitative** (which genes are on in each cell type), not a calibrated measure of
+expression differences, and the gene symbols are a convenience mapping, not authoritative.
 
 ## Deliverables
 
