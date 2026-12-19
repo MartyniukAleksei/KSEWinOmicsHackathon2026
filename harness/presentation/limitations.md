@@ -180,8 +180,14 @@ replicate ceiling — we asked and did not get the number.
 **Our best reported number, 38.13, is not fully measured.** Re-scored independently with
 `src/check_oof.py` on 19.12 at 20:19, the matrix behind it (`artifacts/oof_best.npy`) gives
 **36.45 / 75** on the cluster protocol. The missing 1.68 is block 3, projected analytically
-in the experiment log rather than produced by the scorer, which reads it as 0.00. The
-honest headline is 36.45 cluster / 18.61 family-disjoint.
+in the experiment log. The scorer assigns it 0.00.
+
+For the same ensemble in a single run (seed 42), the [19 Dec 20:28 experiment
+log](../ml/02-experiment-log.md) reports **36.80 / 75 by cluster** and
+**16.65 / 75 by family**. These are internal scores. One run cannot establish
+variability across seeds. The **18.61 ± 0.46** family score above belongs to
+the separate five-seed branch A summary and should be read alongside its
+cluster score of **35.42 ± 0.11**.
 
 **Block 3 is effectively unscored by our three-cell models.** Every full-trio artifact we
 hold scores block 3 = 0.00, because the RMSE on actives never gets under the leaflet's

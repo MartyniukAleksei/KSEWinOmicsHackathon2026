@@ -13,6 +13,9 @@ and `limitations.md`.
 
 ## Contents
 
+- [Context and decisions (UA)](01-context.md) — jury requirements, design, published results and source notes.
+- [Slide text and timing (UA)](02-slide-text.md) — eight slides with review notes.
+- [Presentation (offline HTML)](IRES-review.html) — download and open in a browser.
 - `limitations.md` — the running list. Living document.
 
 ## How to use the time
