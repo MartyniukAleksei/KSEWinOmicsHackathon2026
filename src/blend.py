@@ -28,6 +28,7 @@ from scipy.stats import spearmanr
 
 sys.path.insert(0, "src")
 from block3 import block3_points, rmse_at  # noqa: E402
+from cv import load_oof, save_oof  # noqa: E402
 from scoring import CELLS, KAPPA, R_HI, score  # noqa: E402
 
 NU_SHARED = 1.0
@@ -38,10 +39,10 @@ SEED = 0
 
 def load():
     df = pd.read_csv("Data/WinOmicsHack_YP_IRES_train.tsv", sep="\t")
-    a = np.load("artifacts/oof_variantA.npy")
-    g = np.load("artifacts/oof_variantG.npy")
-    y_a = {c: a[i] for i, c in enumerate(CELLS)}
-    y_g = {c: g[i] - g[i].mean() for i, c in enumerate(CELLS)}
+    a = load_oof("artifacts/oof_variantA.npy")
+    g = load_oof("artifacts/oof_variantG.npy")
+    y_a = a
+    y_g = {c: g[c] - g[c].mean() for c in CELLS}
     shared = sum(y_g[c] for c in CELLS) / len(CELLS)
     return df, y_a, y_g, shared
 
@@ -159,7 +160,7 @@ def main():
     print(f"PROJECTED TOTAL: {r['block1']+r['block2']+r['block4']+best[1]:.2f} / 75")
 
     cal = calibrate_shared(y_b, df, best[0])
-    np.save("artifacts/oof_best.npy", np.vstack([cal[c] for c in CELLS]))
+    save_oof("artifacts/oof_best.npy", cal)
     print("\nSaved artifacts/oof_best.npy (calibrated, submission-ready scale)")
 
 

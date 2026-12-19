@@ -2,10 +2,11 @@
 
 Newest first. Format and the two-numbers rule: see [`README.md`](README.md).
 
-**Status note, 19.12.** Branch A now has both protocols at five seeds — the entry below
-dated 19:41. Branch G, the blend and the length ablation are still single-seed
-`cluster-CV` only; their `family-CV` lines stay `pending` until someone runs
-`.venv/bin/python src/evaluate.py` against them.
+**Status note, 19.12.** Branch A has both protocols at five seeds — the entry dated 19:41.
+The shipped blend now has both protocols too, at one seed, plus a nested check on its
+constants — the top entry. The length ablation is still single-seed `cluster-CV` only; its
+`family-CV` line stays `pending` until someone runs `.venv/bin/python src/evaluate.py`
+against it.
 
 Read the family number as a floor, not as the honest score: holding out Picornaviridae
 leaves **3** active sequences for myotubes and **3** for T cells on the training side, so
@@ -14,12 +15,290 @@ examples of.
 
 ---
 
+## 2026-12-19 20:28 — the shipped model on both protocols, and the nested check
+
+The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice**, on the
+`cluster` folds and on the `family` folds of `artifacts/folds.npz`. Constants fitted on the
+cluster out-of-fold matrix only; the family protocol is measured and never tuned against.
+
+```
+cluster-CV:  B1 13.41  B2  7.05  B3  1.50*  B4 16.34  total 38.30  (1 seed, 42)
+family-CV:   B1  4.48  B2  2.86  B3  0.56*  B4  9.30  total 17.20  (1 seed, 42)
+```
+`*` projected analytically at `s = 0.20`; see the calibration section below. At the
+amplitude that would be optimal for the measured rho the ceiling is 1.80 and 0.64.
+
+**Generalisation gap 21.1 points** — larger than branch A's 16.35, because the blend's
+extra terms are themselves cluster-fitted. rho on actives:
+
+| | mtubes | tcell | hepa |
+|---|---:|---:|---:|
+| cluster | +0.248 | +0.414 | +0.512 |
+| family | +0.076 | **−0.259** | +0.401 |
+
+**T cells go negative under the family split.** Not merely weak — anticorrelated. Holding
+out Picornaviridae leaves 3 active T-cell sequences in training, so this is the protocol
+asking for a phenotype the model has three examples of, and the model answering with the
+wrong sign. Hepatocytes, which have Flaviviridae on both sides of the split, hold up
+(0.512 → 0.401). **Only the hepatocyte axis survives a family split at all.**
+
+### The nested check: the constants are *not* overfitted
+
+Each cluster fold scored with `lambda`, `nu_shared`, `nu_cell` chosen on the other four
+folds only, against the same fold scored with the constants chosen on all five. Paired,
+same folds, same model — the only difference is where the constants came from. The
+centring of `g` is refitted per fold too, so the held-out fold leaks nothing.
+
+```
+constants refitted per fold :  38.62 +/- 1.72
+constants from all folds    :  38.71 +/- 1.70
+optimism                    :  +0.09 +/- 0.14
+```
+
+Per-fold picks: `(0.1, 1.5, 0.6)` three times, `(0.05, 1.5, 0.6)` twice. Both `nu` are
+identical in all five folds; only `lambda` moves, between two adjacent grid points.
+
+verdict: **the tuning hole we flagged is not a real hole — close it.** The optimism is
++0.09 points on a 38-point number, well inside the ±1.7 fold-to-fold spread. The limitation
+in `presentation/limitations.md` that said "a nested protocol is needed before the number
+is quotable" has now been run, and it clears the number. What makes 38.30 optimistic is the
+**protocol**, not the tuning: 21 points against 0.09, a factor of 230.
+
+### The calibration scale `s`: the old sweep had no signal, confirmed
+
+Confirming Heorhii's derivation (`origin/main 032fdd4`) with an independent measurement on
+this out-of-fold matrix. Block 3 for the calibrated prediction, scored three ways:
+
+| s | via `rmse_at(rho)` | empirical, train actives | amplitude-aware |
+|---:|---:|---:|---:|
+| 0.002 | 1.800 | 0.000 | 0.029 |
+| 0.05 (shipped) | 1.800 | 0.000 | 0.650 |
+| 0.20 | 1.800 | 0.000 | 1.497 |
+| 0.25 | 1.800 | 0.068 | 1.549 |
+| 1.00 | 1.800 | 0.000 | 0.000 |
+
+**Both of the paths the original sweep could have taken are degenerate.** `rmse_at(rho)`
+returns the identical 1.800 at every `s`, because Spearman is invariant under a positive
+rescale — it reports the *ceiling*, not what the shipped amplitude delivers. The empirical
+train proxy is 0.000 almost everywhere, because the constant-kappa RMSE on train already
+exceeds the leaflet `R_hi`. **The shipped 0.05 was an arbitrary pick out of a flat sweep,
+and so is anything a wider grid returns.** Do not read the earlier note about "the optimum
+sitting on the edge of the grid" as a result; there was no optimum to sit anywhere.
+
+The third column is the same analytic decomposition Heorhii used, made a function of the
+amplitude instead of assuming it optimal:
+`RMSE(s)^2 = sd_hat^2 + R_hi^2 − 2·rho·sd_hat·R_hi`, bottoming out at `sd_hat = rho·R_hi`.
+It is a derivation discretised for printing, **not a search**, and `src/fit_final.py` no
+longer picks `s` from any grid: `S_SHARED = 0.20` is a constant with the derivation in the
+comment, and `S_GRID` is kept and labelled as diagnostics.
+
+Per-cell optima it implies, with the per-cell `std(y | truly active)` measured here:
+
+| | rho | std(y\|act) | rho·R_hi | implied s_c |
+|---|---:|---:|---:|---:|
+| cluster mtubes | +0.248 | 1.137 | 0.122 | 0.107 |
+| cluster tcell | +0.414 | 1.245 | 0.289 | 0.232 |
+| cluster hepa | +0.512 | 0.646 | 0.198 | 0.306 |
+| family mtubes | +0.076 | 0.826 | 0.037 | 0.045 |
+| family tcell | −0.259 | 0.612 | 0.000 | 0.000 |
+| family hepa | +0.401 | 0.526 | 0.155 | 0.294 |
+
+Per-cell scales are not available to us — measured earlier, they buy +1.28 on block 3 and
+lose −1.92 on block 4 — so one shared value it is. **0.20 against 0.25 is worth 0.05 of a
+point**, on either protocol:
+
+| s | cluster total | family total |
+|---:|---:|---:|
+| 0.14 | 38.17 | 17.09 |
+| **0.20** | **38.30** | **17.20** |
+| 0.25 | 38.35 | 17.25 |
+| 0.26 | 38.36 | 17.26 |
+
+The cluster rho would prefer ~0.26 and the family rho would prefer ~0.05; 0.20 is the
+compromise that does not bet on which the benchmark resembles, and the whole range is worth
+less than a quarter point. **Take 0.20 and stop thinking about it.**
+
+what changed: `main()` in `src/fit_final.py` now runs the CV pass on both protocols,
+reports both, and runs the nested check; `s` became analytic. Weights refitted on the
+shared folds — 9 boosters, 9.4 MB, `artifacts/final/`. `predict.py --self-test` passes,
+two runs byte-identical. The metadata went to `artifacts/final/calibration.proposed.json`;
+`calibration.json` is merged by hand, because more than one lane writes it.
+verdict: **keep.** Quote 38.30 / 17.20, and quote both.
+
+---
+
+## 2026-12-19 22:48 — a third of the blend gain was selection optimism
+
+`nu_shared` and `nu_cell` were chosen by sweeping them on the same out-of-fold matrix the
+result was read off. Two free scalars and a noisy objective: some of the +0.62 could be the
+sweep fitting fold noise. Measured it instead of assuming. `work/cv/nested_blend.py`.
+
+Nested selection: for each outer cluster fold the pair is chosen on the other four folds
+only and applied to the held-out rows, then the assembled full-length vector is scored once,
+so no row is ever scored under a pair that saw it. Nothing is retrained — the branch OOF
+matrices are fixed inputs and only the two scalars are re-selected.
+
+```
+branch A alone                   35.833   (blocks 1 + 2 + 4)
+selected and scored on all rows  36.452   gain +0.620   <- what we published
+nested selection                 36.219   gain +0.386   <- honest
+                                          optimism +0.234
+```
+
+**The gain is real but 38% smaller than claimed.** Per-fold picks were (1.0, 0.4) three
+times, (1.0, 0.5) once and (0.7, 0.3) once — stable enough that the optimism is modest
+rather than ruinous, but they do disagree, which is the signature of a noisy objective.
+
+Also checked the shipped weights, `nu = (1.5, 0.6)`, against the sweep optimum `(1.0, 0.4)`:
+36.283 against 36.452 on our matrices. Within noise, and the comparison is approximate
+anyway because `oof_variantG` was computed at `lambda = 0.3` while the shipped model uses
+0.1, so its `g` is not exactly ours. **Not worth changing** — the honest reading is that any
+pair in this neighbourhood performs the same and precision here is false.
+
+Scope: cluster protocol only. The family-disjoint version needs branch G's OOF under that
+protocol, which does not exist yet.
+
+The block-3 scale is not implicated. It is derived from rho and R_hi rather than swept, so
+it has nothing to leak.
+
+what changed: nothing in the pipeline. A measurement of what an earlier number was worth.
+verdict: **quote +0.386, not +0.62.** Corrected in `presentation/limitations.md`.
+
+---
+
+## 2026-12-19 22:05 — calibration scale raised from 0.05 to 0.20
+
+Acted on the entry below. `artifacts/final/calibration.json`, one line, `s: 0.05 -> 0.2`.
+Nothing else in the pipeline changed.
+
+The scale is derived, not tuned, because the training proxy cannot measure block 3 — on
+train, constant kappa already scores worse than `R_hi`, so every candidate scores 0.000
+there and a sweep picks arbitrarily. That is how 0.05 was chosen in the first place.
+
+`predict.py` applies `out = kappa_c + s * (y_c - centre_c)`, so `s` scales the amplitude
+linearly and the target follows from the coupling identity: the amplitude that minimises
+RMSE among actives is `rho * R_hi`, since the leaflet defines `R_hi` as the constant-kappa
+error on the benchmark actives, i.e. the spread of the truth there. Measured out of fold,
+`std(y | true active)` is 1.349 / 1.470 / 0.753, so the per-cell optima are s = 0.090 /
+0.197 / 0.263. Per-cell scales are not available to us — they break block 4 — so the
+question is which single shared `s` is best.
+
+**Checked against both ends of the rho uncertainty**, since the benchmark's rho is unknown
+and our two protocols disagree by a factor of two. Optimistic: the shipped model's own
+cluster-CV rho, 0.248 / 0.414 / 0.512. Pessimistic: branch A under the family-disjoint
+protocol, 0.012 / 0.000 / 0.393 — under that protocol the model has essentially no ranking
+power among actives outside hepatocytes.
+
+| shared s | block 3, optimistic rho | block 3, pessimistic rho |
+|---:|---:|---:|
+| 0.05 (as shipped) | 0.75 | 0.25 |
+| 0.10 | 1.24 | 0.44 |
+| **0.20 (chosen)** | **1.53** | **0.60** |
+| 0.23 (optimistic optimum) | 1.56 | 0.58 |
+| 0.30 | 1.41 | 0.45 |
+
+0.20 is the maximin choice and **beats 0.05 under both regimes**, so this is not a bet on
+which protocol the benchmark resembles. The curve is flat between 0.14 and 0.26, so the
+exact value matters little; being at 0.05 mattered a lot.
+
+Verified on the 200-sequence probe through the real inference path: blocks 1, 2 and 4 come
+out identical to three decimals (20.472 / 17.065 / 20.781), block 3 moves 1.063 -> 5.339.
+**Read that 5.339 as an upper bound, not a forecast** — those rows were in the training set,
+so rho there is 0.98 and favours a far larger amplitude than the benchmark will. The honest
+projection is the analytic one, +0.78 optimistic and +0.35 pessimistic. Output stays finite
+and strictly positive, guid order is preserved, and `predict.py --self-test` passes with a
+repeat run identical.
+
+what changed: `artifacts/final/calibration.json`, `s` only. Lane S1's file; previous value
+kept at `/private/tmp/.../calibration.json.bak` for this session only, and in git history.
+verdict: **taken.**
+
+---
+
+## 2026-12-19 21:12 — the shipped model is over-compressed; a shared rescale is free
+
+Not a new model. Ran the shipped `src/predict.py` end to end on 200 real training
+sequences, stratified by length from 300 to 926 nt, to check the deliverable rather than
+the branch.
+
+**What is right.** The calibration is centred on kappa almost exactly — the offset of the
+prediction mean over the true actives is -0.007 / -0.006 / +0.004. Ranking is intact,
+`std(delta) > 0` on all three pairs, and a repeat run is byte-identical.
+
+**What is left on the table.** Predictions among actives have std 0.061 / 0.069 / 0.032.
+The amplitude that minimises block 3 is `rho * R_hi`, because the leaflet defines `R_hi`
+as the constant-kappa error on the benchmark actives, which is the spread of the truth
+there. At the rho we actually measure out of fold that target is 0.096 / 0.216 / 0.180,
+so the shipped output is **1.6x to 5.7x too compressed**.
+
+Per-cell multipliers would fix it exactly and cost more than they gain: measured earlier,
+per-cell scales buy +1.28 on block 3 and lose -1.92 on block 4. A **single shared**
+multiplier leaves blocks 1, 2 and 4 untouched — verified here, byte-identical at every m
+tried, which is the separation theorem holding on real output:
+
+| shared m | B1 | B2 | B3 (in-sample) | B4 |
+|---:|---:|---:|---:|---:|
+| 1.00 (shipped) | 20.472 | 17.065 | 1.063 | 20.781 |
+| 4.25 | 20.472 | 17.065 | 5.808 | 20.781 |
+| 5.00 | 20.472 | 17.065 | 7.195 | 20.781 |
+
+**Read the in-sample block 3 as an upper bound, not a forecast.** These rows were in the
+training set, so rho among actives is 0.98-0.99 here and the amplitude that suits that rho
+is far larger than the one that suits the benchmark. Projected analytically at the
+out-of-fold rho, with b = 0:
+
+```
+block 3:  0.53 / 15 as shipped  ->  1.05 / 15 at m = 4.25     gain +0.52
+```
+
+The optimum is flat between m = 3.5 and m = 5 (1.01 to 1.05), so the exact value does not
+matter much; being at m = 1 does.
+
+what changed: nothing in this entry; acted on in the entry above, where the gain is
+re-derived out of fold and comes out larger (+0.78) than the +0.52 estimated here from the
+in-sample probe.
+verdict: **taken — see the entry above.** The direction holds under every rho we have measured: the shipped
+output is too compressed, never too wide. If the benchmark's rho turns out higher than our
+estimate, a larger m would be better still.
+
+---
+
+## 2026-12-19 20:34 — branch A under the genuinely family-disjoint protocol
+
+```
+family-CV:   B1  5.51  B2  2.74  B3  0.00  B4 10.36  total 18.61  (5 seeds, +/-0.46)
+```
+
+Compared with the entry below, which reported 19.07 under what the fold file now calls
+`lofo`:
+
+| protocol | families straddling folds | total | spread |
+|---|---:|---:|---:|
+| `cluster` | all of them | 35.42 | ±0.11 |
+| `lofo` — Picornaviridae alone in fold 0, rest by cluster | 40 of 63 | 19.07 | ±0.42 |
+| `family` — family-disjoint throughout | **0 of 63** | **18.61** | ±0.46 |
+
+Fold 0 is identical in the two strict protocols — exactly the 706 Picornaviridae rows — so
+the difference is entirely in folds 1 to 4, where `lofo` still lets homology through.
+Removing that leak costs a further **-0.46**, the same size as the seed spread, so the
+effect is at the edge of what five seeds resolve. It is consistently signed: four of the
+five seeds are lower under `family`.
+
+what changed: nothing in the model. Fold construction only.
+verdict: **quote 18.61 as the floor.** `lofo` stays in the fold file because AGENTS.md
+rule 4 asks for Picornaviridae as its own fold by name, but `family` is the stricter test
+and the one to report against.
+
+---
+
 ## 2026-12-19 19:41 — branch A under both protocols, five seeds — THE NUMBER OF RECORD
 
 ```
 cluster-CV:  B1 13.32  B2  5.76  B3  0.00  B4 16.35  total 35.42  (5 seeds, +/-0.11)
-family-CV:   B1  5.62  B2  2.84  B3  0.00  B4 10.61  total 19.07  (5 seeds, +/-0.42)
+lofo-CV:     B1  5.62  B2  2.84  B3  0.00  B4 10.61  total 19.07  (5 seeds, +/-0.42)
 ```
+This row was reported as `family-CV` when it was measured; it is the `lofo` protocol. The
+family-disjoint number is 18.61, in the entry above.
 
 **Generalisation gap: -16.35 points.** The cluster protocol flatters branch A by 46%.
 

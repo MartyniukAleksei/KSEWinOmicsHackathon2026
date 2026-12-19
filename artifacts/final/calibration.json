@@ -8,7 +8,7 @@
   "lambda": 0.1,
   "nu_shared": 1.5,
   "nu_cell": 0.6,
-  "s": 0.05,
+  "s": 0.2,
   "kappa": {
     "mtubes": 0.8518,
     "tcell": 1.0658,
@@ -2144,17 +2144,80 @@
     "ensemble_defect"
   ],
   "n_features": 2117,
+  "tuned_on": "cluster",
   "cv": {
-    "protocol": "cluster",
-    "n_folds": 5,
-    "block1": 13.407,
-    "block2": 7.048,
-    "block4": 16.344,
-    "block3_projected": 1.8,
-    "rho_actives": {
-      "mtubes": 0.2482,
-      "tcell": 0.4143,
-      "hepa": 0.5122
+    "cluster": {
+      "n_folds": 5,
+      "block1": 13.407,
+      "block2": 7.048,
+      "block4": 16.344,
+      "block3_ceiling": 1.8,
+      "block3_at_s": 1.497,
+      "total_at_ceiling": 38.599,
+      "total_at_s": 38.296,
+      "rho_actives": {
+        "mtubes": 0.2482,
+        "tcell": 0.4143,
+        "hepa": 0.5122
+      }
+    },
+    "family": {
+      "n_folds": 5,
+      "block1": 4.484,
+      "block2": 2.862,
+      "block4": 9.301,
+      "block3_ceiling": 0.64,
+      "block3_at_s": 0.555,
+      "total_at_ceiling": 17.287,
+      "total_at_s": 17.202,
+      "rho_actives": {
+        "mtubes": 0.0756,
+        "tcell": -0.2586,
+        "hepa": 0.4014
+      }
+    },
+    "block3_at_chosen_s": 1.497,
+    "nested": {
+      "protocol": "cluster",
+      "per_fold_constants": [
+        38.616,
+        1.721
+      ],
+      "all_fold_constants": [
+        38.709,
+        1.705
+      ],
+      "optimism": [
+        0.093,
+        0.139
+      ],
+      "picks": [
+        [
+          0.1,
+          1.5,
+          0.6
+        ],
+        [
+          0.1,
+          1.5,
+          0.6
+        ],
+        [
+          0.05,
+          1.5,
+          0.6
+        ],
+        [
+          0.05,
+          1.5,
+          0.6
+        ],
+        [
+          0.1,
+          1.5,
+          0.6
+        ]
+      ]
     }
   },
   "rounds_cv_mean": {

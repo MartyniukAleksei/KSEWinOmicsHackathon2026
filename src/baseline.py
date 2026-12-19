@@ -19,6 +19,7 @@ from sklearn.model_selection import GroupKFold
 
 sys.path.insert(0, "src")
 from features import build_features  # noqa: E402
+from cv import save_oof  # noqa: E402
 from scoring import CELLS, KAPPA, score  # noqa: E402
 
 N_FOLDS = 5
@@ -123,8 +124,7 @@ def main() -> None:
         print(f"\n{c}:")
         print(importance[c].head(15).to_string())
 
-    np.save("artifacts/oof_variantA.npy",
-            np.vstack([oof[c] for c in CELLS]))
+    save_oof("artifacts/oof_variantA.npy", oof)
     print(f"\nElapsed {time.time() - t0:.0f}s")
 
 

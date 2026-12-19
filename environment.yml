@@ -16,10 +16,37 @@ dependencies:
 
 # Reproducibility notes
 #
-# Seed is fixed at 42 everywhere; the cross-validation split is
-# GroupKFold(n_splits=5) over the `cluster` column. Both are defined once,
-# in src/baseline.py, and every branch must reuse them or the out-of-fold
-# predictions cannot be stacked.
+# These eight pins are the whole inference environment: `src/predict.py` needs
+# nothing else. Verified against the live .venv on 19.12.2026 — every pin here
+# matches the installed version exactly.
+#
+# Deliberately NOT pinned here:
+#
+#   torch        imported only by src/winomics/gpu_probe.py, a Colab diagnostic
+#                that is not on the inference path. The import is guarded; with
+#                no torch the probe returns {"status": "no_torch"} and every
+#                other module is unaffected. Do not add it to make the probe
+#                work locally — it would drag a GPU stack into an environment
+#                whose only job is to run predict.py on a laptop.
+#
+# If a neural branch (M2/M3/M4) wins the 04:00 gate and ships inside
+# predict.py, this file MUST gain its pins — torch, the backbone package and
+# its revision — before submission, and the AGPL-3.0 status of `multimolecule`
+# has to be settled, because it would reach the whole repository.
+#
+# xgboost and pyarrow are declared but currently imported nowhere in src/.
+# They are kept because SOLUTION.md references them; drop them if that changes.
+#
+# Seed is fixed at 42 everywhere. The cross-validation folds are NOT rebuilt
+# per branch: they are read from artifacts/folds.npz, written once by
+# src/cv.py, with keys `cluster`, `family`, `lofo`, `guid` and `seed`. Every
+# branch must read that file, or the out-of-fold predictions cannot be stacked.
+#
+# Two protocols are reported for every number, always: GroupKFold(n_splits=5)
+# over `cluster`, and the stricter grouping by taxonomic `family` with
+# Picornaviridae as its own leave-one-family-out fold. The same model scored
+# 35.42 under the first and 19.07 under the second — a 16-point gap from the
+# split alone, so a single-protocol number means nothing.
 #
 # macOS without Homebrew: LightGBM and XGBoost ship dylibs whose rpath points
 # only at /opt/homebrew and /opt/local, so they fail to load libomp. A symlink
