@@ -134,6 +134,17 @@ itself the point:** what makes our headline optimistic is the protocol, not the 
 21 points against 0.09, a factor of 230. Anyone worrying about hyperparameter overfitting
 here is worrying about the wrong thing by two orders of magnitude.
 
+**Our block 3 number is a projection, not a measurement, and we caught ourselves quoting
+it as one.** Scored directly, block 3 is **0.00 / 15** for every full branch we have, on
+both protocols. That is not a model failure: the leaflet defines `R_hi` on the *benchmark*
+actives, and the training actives are more dispersed than the benchmark by construction,
+so even a perfectly calibrated prediction clips to zero points on a training proxy. To say
+anything at all we project analytically from rho. The cost of blurring the two showed up in
+our own log — a recorded 38.13 that does not reproduce (36.45 on re-scoring), where the
+missing 1.68 was exactly a projected block 3 written down as measured. Everything now
+prints both numbers, labelled. **What we actually know about block 3 on the benchmark is
+nothing; what we can defend is a floor of 0.00 and an estimate of ~1.5.**
+
 **The calibration scale was not fitted at all, because it could not be.** Block 3's
 training proxy is degenerate — the constant-kappa RMSE on train already exceeds the
 leaflet `R_hi`, so every candidate scale scores 0.000 — and the analytic reading through
