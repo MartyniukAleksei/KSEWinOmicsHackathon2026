@@ -92,6 +92,7 @@ BONUS_TOTAL: float = 3 * BONUS_BLOCK_POINTS
 TRAIN_TSV = "Data/WinOmicsHack_YP_IRES_train.tsv"
 FOLDS_NPZ = "artifacts/folds.npz"
 ART_DIR = "artifacts/bonus"
+COMP_CACHE = "work/m5/components"
 N_ROUNDS = 3000
 EARLY_STOP = 100
 N_THREADS = 8
@@ -103,6 +104,14 @@ VALID_BASES = set("ACGTUN")
 T_GRID: tuple[float, ...] = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
 L_GRID: tuple[float, ...] = (0.0, 0.25, 0.5, 1.0, 2.0)
 COMPONENTS: tuple[str, ...] = ("full", "act", "logit")
+
+#: Fewest actives outside a fold that still allow a calibration scale to be
+#: estimated there. Below it the fold is written as the constant kappa.
+MIN_ACTIVES_FOR_SCALE: int = 20
+
+#: Hardest cap on the calibrated spread of any fold, in units of R_hi. The
+#: analytic target is rho * R_hi, so this only catches numerical blow-ups.
+MAX_SPREAD: float = 2.0
 
 #: Below this many actives the magnitude head gets the tight parameters. The
 #: threshold is on the data, not on a cell name, so a fourth type is classified
@@ -194,7 +203,6 @@ def bonus_score(yhat: np.ndarray, ytrue: np.ndarray, cell: str,
     out["rmse_active_proj"] = rmse_proj
     out["block3_proj"] = BONUS_BLOCK_POINTS * _clip01((r_hi - rmse_proj) / (r_hi - R_LO))
     out["total"] = out["block1"] + out["block2"] + out["block3"]
-    out["total_proj"] = out["block1"] + out["block2"] + out["block3_proj"]
     return out
 
 
@@ -277,8 +285,25 @@ def _fit_stages(X: pd.DataFrame, y: np.ndarray, tr: np.ndarray, va: np.ndarray,
 
 
 def stage_oof(X: pd.DataFrame, y: np.ndarray, folds, seed: int, kappa: float,
-              target: str = "rank"):
-    """Out-of-fold predictions of all three components, for every row."""
+              target: str = "rank", cache: str | None = None):
+    """Out-of-fold predictions of all three components, for every row.
+
+    The component matrices are cached because everything downstream of them —
+    the mix, the calibration, the scoring — is post-hoc arithmetic. Fixing a bug
+    in the merge should cost seconds, not the 27 minutes the fits take, and a
+    session that dies mid-run should not lose the fits it already paid for.
+
+    `target` picks what the actives head regresses (`rank` normal scores or
+    `raw` log2) and therefore changes the components themselves, so the caller
+    must put it in the cache path. Reusing a `raw` cache for a `rank` run would
+    silently score the wrong model.
+    """
+    if cache and os.path.exists(cache):
+        with np.load(cache, allow_pickle=False) as z:
+            comp = {k: z[k] for k in COMPONENTS}
+            iters = [tuple(r) for r in z["iters"]] if z["iters"].size else []
+        return comp, iters
+
     n = len(X)
     comp = {k: np.full(n, np.nan) for k in COMPONENTS}
     measured = np.isfinite(y)
@@ -301,6 +326,9 @@ def stage_oof(X: pd.DataFrame, y: np.ndarray, folds, seed: int, kappa: float,
                                                num_iteration=b["act"].best_iteration)
             iters.append((b["full"].best_iteration, b["clf"].best_iteration,
                           b["act"].best_iteration))
+    if cache:
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        np.savez_compressed(cache, iters=np.array(iters, dtype=np.int32), **comp)
     return comp, iters
 
 
@@ -370,6 +398,23 @@ def _nested_merge(comp: dict, y: np.ndarray, fold_ids: np.ndarray, cell: str,
             chosen.append({"fold": int(k), "t": 0.0, "l": 0.0, "scale": 0.0, "rho": 0.0})
             continue
 
+        # Guard: the calibration scale is rho_hat * R_hi / sd over the OTHER folds'
+        # actives. Under the family protocol, fold 0 is the 706 Picornaviridae rows
+        # and the remaining folds hold 3 myotube actives — sd over three points is
+        # near zero, the scale explodes, and a fold of 706 rows comes out at +/-500
+        # log2 with a sign chosen by noise. Measured: tcell/family seed 42 had RMSE
+        # 534 and a Spearman of -0.54 against the truth before this guard. Below
+        # MIN_ACTIVES_FOR_SCALE there is nothing to calibrate on, so the fold is
+        # predicted at the constant kappa, which scores 0 honestly instead of
+        # scoring noise loudly.
+        n_act_other = int((y[other] > 0).sum())
+        if n_act_other < MIN_ACTIVES_FOR_SCALE:
+            out[va] = kappa
+            chosen.append({"fold": int(k), "t": 0.0, "l": 0.0, "scale": 0.0,
+                           "rho": 0.0, "n_act_other": n_act_other,
+                           "degenerate": True})
+            continue
+
         z = _standardise(comp, other)
         best = (0.0, 0.0, -np.inf)
         for t in T_GRID:
@@ -383,14 +428,22 @@ def _nested_merge(comp: dict, y: np.ndarray, fold_ids: np.ndarray, cell: str,
         mixed = _mix(z, t, l)
         act = y[other] > 0
         mo = mixed[other]
-        rho = max(_safe_spearman(mo[act], y[other][act]), 0.0) if act.sum() > 2 else 0.0
-        centre = float(mo[act].mean()) if act.any() else float(mo.mean())
-        sd = float(mo[act].std()) if act.sum() > 1 else 0.0
+        rho = max(_safe_spearman(mo[act], y[other][act]), 0.0)
+        centre = float(mo[act].mean())
+        sd = float(mo[act].std())
         scale = (rho * r_hi / sd) if sd > 0 else 0.0
 
+        # Second guard, on the fold being written rather than on the fold the
+        # scale came from: the calibrated spread must not exceed MAX_SPREAD * R_hi.
+        # The target spread is rho * R_hi <= R_hi, so this only ever bites when
+        # the validation fold is far wider than the fold the scale was fitted on.
+        sd_va = float(np.nanstd(mixed[va]))
+        if sd_va > 0 and scale * sd_va > MAX_SPREAD * r_hi:
+            scale = MAX_SPREAD * r_hi / sd_va
         out[va] = kappa + scale * (mixed[va] - centre)
         chosen.append({"fold": int(k), "t": float(t), "l": float(l),
-                       "scale": float(scale), "rho": float(rho)})
+                       "scale": float(scale), "rho": float(rho),
+                       "n_act_other": n_act_other, "degenerate": False})
     return out, chosen
 
 
@@ -444,7 +497,8 @@ def run_cv(protocols: tuple[str, ...], seeds: tuple[int, ...],
             kappa, r_hi = cell_constants(cell, df)
             per_seed, calibrated, mixes = [], [], []
             for seed in seeds:
-                comp, _ = stage_oof(X, y, folds, seed, kappa)
+                comp, _ = stage_oof(X, y, folds, seed, kappa,
+                                    cache=f"{COMP_CACHE}/{protocol}_{cell}_s{seed}.npz")
                 cal, chosen = _nested_merge(comp, y, ids, cell, df)
                 s = bonus_score(cal, y, cell, df)
                 per_seed.append(s)
@@ -460,6 +514,9 @@ def run_cv(protocols: tuple[str, ...], seeds: tuple[int, ...],
             s_ens = bonus_score(ens, y, cell, df)
             np.save(f"artifacts/oof_bonus_{cell}_{protocol}.npy",
                     ens.astype(np.float64))
+            # Sidecar so a validator can prove the row order rather than infer it.
+            np.save(f"artifacts/oof_bonus_{cell}_{protocol}.guid.npy",
+                    guids.astype("U"))
 
             ref = []
             for seed in seeds:
@@ -505,8 +562,7 @@ def _report(results: dict, protocols, cells, seeds) -> None:
                 continue
             row = {"protocol": protocol, "cell": cell}
             for k, short in (("block1", "B1"), ("block2", "B2"), ("block3", "B3"),
-                             ("block3_proj", "B3proj"), ("total", "total"),
-                             ("total_proj", "tot_proj")):
+                             ("total", "total")):
                 m, s = _agg(r["seeds"], k)
                 row[short] = f"{m:.2f}+/-{s:.2f}"
             row["ens"] = f"{r['ensemble']['total']:.2f}"
@@ -516,19 +572,34 @@ def _report(results: dict, protocols, cells, seeds) -> None:
                 mm, ms = _agg(r["reference"], "total")
                 row["main"] = f"{mm:.2f}+/-{ms:.2f}"
                 row["delta"] = f"{_agg(r['seeds'], 'total')[0] - mm:+.2f}"
-                mp = _agg(r["reference"], "total_proj")[0]
-                row["main_proj"] = f"{mp:.2f}"
-                row["delta_proj"] = f"{_agg(r['seeds'], 'total_proj')[0] - mp:+.2f}"
             else:
                 row["main"] = row["delta"] = "n/a"
-                row["main_proj"] = row["delta_proj"] = "n/a"
             row["mix_t"] = f"{r['mix_mean'][0]:.2f}"
             row["mix_l"] = f"{r['mix_mean'][1]:.2f}"
             lines.append(row)
     print(pd.DataFrame(lines).to_string(index=False))
-    print("\n'main' is the shipped branch under the same protocol, same seeds, same")
+    print("\nEvery number above is MEASURED by the scorer. None is projected.")
+    print("'main' is the shipped branch under the same protocol, same seeds, same")
     print("folds, with the identical out-of-fold calibration applied to its column.")
     print("'ens' is the 5-seed mean of the specialist, which is what gets shipped.")
+
+    print(f"\n{'-' * 78}\nSEPARATELY, AND NOT PART OF ANY TOTAL ABOVE: the analytic")
+    print("projection of block 3, R_hi*sqrt(1-rho^2), i.e. what the measured rho would")
+    print("earn IF the benchmark actives have spread R_hi around kappa. The training")
+    print("proxy cannot measure block 3 for mtubes and tcell at all, because its own")
+    print("constant-kappa RMSE already exceeds the leaflet R_hi. Do not add this to a")
+    print(f"measured total.\n{'-' * 78}")
+    proj = []
+    for protocol in protocols:
+        for cell in cells:
+            r = results.get((protocol, cell))
+            if r is None:
+                continue
+            m, s = _agg(r["seeds"], "block3_proj")
+            proj.append({"protocol": protocol, "cell": cell,
+                         "B3_measured": f"{_agg(r['seeds'], 'block3')[0]:.2f}",
+                         "B3_projected_NOT_a_score": f"{m:.2f}+/-{s:.2f}"})
+    print(pd.DataFrame(proj).to_string(index=False))
 
 
 # ------------------------------------------------------------- final fit
@@ -575,7 +646,9 @@ def fit_final(cells: tuple[str, ...] = BONUS_CELLS,
         # is the `cv` command's, not this one's.
         acc, rounds = {k: [] for k in COMPONENTS}, []
         for seed in seeds:
-            comp, iters = stage_oof(X, y, folds, seed, kappa, target=target)
+            comp, iters = stage_oof(
+                X, y, folds, seed, kappa, target=target,
+                cache=f"{COMP_CACHE}/{protocol}_{cell}_{target}_s{seed}.npz")
             for k in COMPONENTS:
                 acc[k].append(comp[k])
             rounds += iters
