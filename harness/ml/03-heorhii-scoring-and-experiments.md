@@ -112,9 +112,13 @@ Consequence: block 3 reads 0.000 on our proxy at every shrinkage alpha we tried.
 ## 3. Branches and what they scored
 
 All numbers out-of-fold, `GroupKFold(n_splits=5)` on `cluster`, seed 42, single
-seed. **By AGENTS.md rule 6 these are not yet evidence** — the two-protocol,
-multi-seed re-run is `src/evaluate.py`, and its results go in
-[`02-experiment-log.md`](02-experiment-log.md).
+seed — so they are the **optimistic** column only.
+
+`[measured]` Branch A under both protocols, five seeds: **35.42 +/- 0.11 on cluster,
+19.07 +/- 0.42 on family, a gap of 16.35 points.** The family protocol retains 42% of
+block 1, 49% of block 2 and 65% of block 4. Everything in the table below should be read
+as roughly halving under a family split, with block 4 holding up best. Details and the
+reasoning in [`02-experiment-log.md`](02-experiment-log.md).
 
 | Branch | B1 | B2 | B3 | B4 | total |
 |---|---:|---:|---:|---:|---:|

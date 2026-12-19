@@ -2,15 +2,52 @@
 
 Newest first. Format and the two-numbers rule: see [`README.md`](README.md).
 
-**Status note, 19.12.** Everything below was measured under `cluster-CV` at a single
-seed, before `src/config.py` and `src/evaluate.py` existed. By rule 6 these are not yet
-evidence. The two-protocol, five-seed re-run of branch A is in flight; its results replace
-the `family-CV: pending` lines. Reproduce with `.venv/bin/python src/evaluate.py`.
+**Status note, 19.12.** Branch A now has both protocols at five seeds — the entry below
+dated 19:41. Branch G, the blend and the length ablation are still single-seed
+`cluster-CV` only; their `family-CV` lines stay `pending` until someone runs
+`.venv/bin/python src/evaluate.py` against them.
 
-Expect the family numbers to be much worse, and read them as a floor rather than as the
-truth: holding out Picornaviridae leaves **3** active sequences for myotubes and **3** for
-T cells on the training side, so for two of the three cell types the protocol asks for a
-phenotype the model has three examples of.
+Read the family number as a floor, not as the honest score: holding out Picornaviridae
+leaves **3** active sequences for myotubes and **3** for T cells on the training side, so
+for two of the three cell types the protocol asks for a phenotype the model has three
+examples of.
+
+---
+
+## 2026-12-19 19:41 — branch A under both protocols, five seeds — THE NUMBER OF RECORD
+
+```
+cluster-CV:  B1 13.32  B2  5.76  B3  0.00  B4 16.35  total 35.42  (5 seeds, +/-0.11)
+family-CV:   B1  5.62  B2  2.84  B3  0.00  B4 10.61  total 19.07  (5 seeds, +/-0.42)
+```
+
+**Generalisation gap: -16.35 points.** The cluster protocol flatters branch A by 46%.
+
+Share of the cluster score the family protocol retains, per block:
+
+| | B1 | B2 | B4 | total |
+|---|---:|---:|---:|---:|
+| cluster | 13.32 | 5.76 | 16.35 | 35.42 |
+| family | 5.62 | 2.84 | 10.61 | 19.07 |
+| retained | **42%** | 49% | **65%** | 54% |
+
+**Block 4 is the most transferable thing we have, block 1 the least.** That is the opposite
+of what the cluster numbers suggest, where block 1 looks solid. The reading: deciding
+*whether* an element is active is mostly family recognition and does not survive a family
+split; deciding *which cell type* prefers it rests partly on Flaviviridae, which stay in
+training when Picornaviridae is held out, so the specificity axis keeps more of its signal.
+rho among actives halves, 0.32 -> 0.16.
+
+what changed: nothing in the model. Same branch A, same features, same hyperparameters —
+only the split and the seed count.
+verdict: **the cluster number is not reportable on its own.** Quote both, or quote family.
+
+**A correction to why rule 6 asks for seeds.** The rule's stated reason is that a
+single-seed number on 1686 examples is not evidence because seed variance is large. For
+this model it is not: +/-0.11 on cluster and +/-0.42 on family, against a 16.35-point
+protocol gap. Seeds are cheap and worth keeping, but **the protocol is where the variance
+lives**, by two orders of magnitude. Anyone choosing between models on cluster-CV alone is
+reading noise about generalisation, not seed noise.
 
 ---
 
@@ -48,8 +85,11 @@ An actives-only regressor discards that by construction.
 
 ```
 cluster-CV:  B1 13.59  B2  5.83  B3  0.00  B4 16.42  total 35.83  (1 seed)
-family-CV:   pending
+family-CV:   superseded — see the 19:41 entry, which re-runs this branch properly
 ```
+The 35.83 here and the 35.42 above are the same branch; the difference is that
+`evaluate.py` also seeds bagging and feature sampling, while `baseline.py` set only
+`seed`. 35.42 +/- 0.11 is the number to quote.
 what changed: the first real branch. k-mers k=1..5 global and k=1..4 on 120-nt head/tail
 windows, 59 ITAF motif and composition counts, 14 ViennaRNA structure features.
 per cell: AP 0.549 / 0.790 / 0.873; rho on actives 0.196 / 0.309 / 0.467.

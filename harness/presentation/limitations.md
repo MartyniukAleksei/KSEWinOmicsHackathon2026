@@ -14,6 +14,16 @@ identity clusters — 1.11 sequences per cluster — so `GroupKFold` on `cluster
 close to a random split. We report a second protocol grouped by taxonomic family, with
 Picornaviridae as its own leave-one-family-out fold, and the gap between the two is the
 honest measure of how much of our score is homology.
+**Measured 19.12 on branch A, five seeds: 35.42 ± 0.11 on cluster, 19.07 ± 0.42 on
+family — a gap of 16.35 points, so the cluster protocol flatters us by 46%.** Per block,
+the family protocol retains 42% of block 1, 49% of block 2 and 65% of block 4: judging
+*whether* an element is active turns out to be largely family recognition, while judging
+*which cell type* prefers it transfers better. Quote both numbers or quote the family one.
+
+**Seed variance is negligible here; protocol variance is everything.** ±0.11 across five
+seeds on cluster-CV, against a 16.35-point protocol gap. Keep reporting seeds, but do not
+mistake a tight seed spread for a reliable model — on this task it says nothing about
+generalisation.
 
 **42% of the training set is Picornaviridae.** Taxonomic imbalance is the main route to a
 model that has learned virus family rather than IRES biology. The benchmark is stated by
