@@ -31,9 +31,23 @@ N_ROUNDS = 1500
 EARLY_STOP = 100
 
 
-def oof_predictions(X: pd.DataFrame, df: pd.DataFrame, folds, seed: int) -> dict:
+INNER_FRACTION = 0.2
+
+
+def oof_predictions(X: pd.DataFrame, df: pd.DataFrame, folds, seed: int,
+                    outer_es: bool = False) -> dict:
+    """Out-of-fold predictions for one seed.
+
+    Round selection defaults to an INNER split of each outer fold's training rows. Early
+    stopping on the held-out fold itself — which is what this function used to do, and what
+    `outer_es=True` restores for comparison — chooses `best_iteration` by watching the labels
+    that fold then contributes to the OOF matrix. Measured cost of that leak on branch A:
+    0.59 points under `cluster` and 2.60 under `family`. See the 20.12 01:30 experiment-log
+    entry.
+    """
     params = dict(BASE_PARAMS, seed=seed, bagging_seed=seed, feature_fraction_seed=seed)
     oof = {c: np.full(len(df), np.nan) for c in CELLS}
+    rng = np.random.default_rng(seed)
     for c in CELLS:
         y = df[f"log2_{c}"].to_numpy(dtype=float)
         measured = np.isfinite(y)
@@ -42,9 +56,17 @@ def oof_predictions(X: pd.DataFrame, df: pd.DataFrame, folds, seed: int) -> dict
             vam = va[measured[va]]
             if trm.size < 50 or vam.size == 0:
                 continue
-            valid = [lgb.Dataset(X.iloc[vam], label=y[vam])] if vam.size > 10 else None
+            if outer_es:
+                fit, stop = trm, (vam if vam.size > 10 else None)
+            else:
+                perm = rng.permutation(trm.size)
+                cut = int(round((1.0 - INNER_FRACTION) * trm.size))
+                fit = trm[perm[:cut]]
+                inner = trm[perm[cut:]]
+                stop = inner if inner.size > 10 else None
+            valid = [lgb.Dataset(X.iloc[stop], label=y[stop])] if stop is not None else None
             model = lgb.train(
-                params, lgb.Dataset(X.iloc[trm], label=y[trm]),
+                params, lgb.Dataset(X.iloc[fit], label=y[fit]),
                 num_boost_round=N_ROUNDS,
                 valid_sets=valid,
                 callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if valid else None)
@@ -65,6 +87,8 @@ def main() -> None:
     import argparse
 
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--outer-es", action="store_true",
+                    help="restore the leaky behaviour: early-stop on the held-out fold")
     ap.add_argument("--protocols", nargs="+", default=list(PROTOCOLS),
                     choices=list(PROTOCOLS),
                     help="which fold sets from artifacts/folds.npz to run")
@@ -86,7 +110,7 @@ def main() -> None:
         per_block["total"] = []
 
         for seed in SEEDS:
-            oof = oof_predictions(X, df, folds, seed)
+            oof = oof_predictions(X, df, folds, seed, outer_es=args.outer_es)
             r = score(as_submission(df, oof), truth)
             for k in per_block:
                 per_block[k].append(r[k])
