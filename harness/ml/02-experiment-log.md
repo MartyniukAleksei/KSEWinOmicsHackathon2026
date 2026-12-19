@@ -245,6 +245,80 @@ block 3 is spelled out as projected. Always both protocols, never one.
 
 ---
 
+## 2026-12-20 02:40 — the T-cell inversion is one fold, and the family protocol cannot measure two of our three cell types
+
+Prompted by a research note asking whether the per-fold active counts made the myotube figure
+meaningful, I counted them. They do not, and the finding is larger than the question.
+
+Held-out actives per fold under `family`:
+
+| fold | rows | mtubes | tcell | hepa |
+|---|---:|---:|---:|---:|
+| 0 (Picornaviridae) | 706 | **204** | **297** | 254 |
+| 1 | 245 | 1 | 1 | 144 |
+| 2 | 245 | 0 | 0 | 162 |
+| 3 | 245 | 2 | 2 | 163 |
+| 4 | 245 | 0 | 0 | 172 |
+
+For myotubes and T-cells, **four of five folds are empty**. Three actives in total across 980
+rows. So the OOF vector that blocks 1 and 2 are scored on is, for those two cell types,
+produced almost entirely by a single model: the one that holds out Picornaviridae and is
+therefore trained on **3** myotube actives and **3** T-cell actives.
+
+Decomposing rho among actives by fold (seed 42) confirms it exactly:
+
+```
+mtubes  overall +0.020   fold 0 +0.012   folds 1-4: n = 1, 0, 2, 0 — undefined
+tcell   overall -0.282   fold 0 -0.291   folds 1-4: n = 1, 0, 2, 0 — undefined
+hepa    overall +0.434   fold 0 +0.350   fold 1 +0.484  2 +0.468  3 +0.495  4 +0.498
+```
+
+Hepatocytes are the opposite picture: every fold is populated and every fold agrees, +0.35 to
++0.50. That is a real, family-independent signal, and it is the one part of our model that the
+strict protocol actually certifies.
+
+**So "rho inverts to -0.28 under family CV" is not five folds agreeing. It is one fold, and
+four that contain no data.** I have quoted that number to the team repeatedly as a property of
+the data; it is a property of one degenerate split. The tripled seed variance reported an hour
+ago has the same root — one fold carries everything.
+
+**The mechanism, now measured rather than guessed.** On fold 0's 297 T-cell actives:
+
+| | `family` | `cluster` |
+|---|---:|---:|
+| predicted T vs true T | **-0.291** | +0.313 |
+| predicted T vs predicted hepa | -0.431 | -0.357 |
+| **predicted hepa vs true T** | **+0.261** | -0.175 |
+| true hepa vs true T | +0.099 | +0.099 |
+
+Under `family`, the **hepatocyte** head ranks T-cell actives better (+0.261) than the T-cell
+head does (-0.291) — a swing of 0.55. A head trained on three positives does not merely fail,
+it produces a systematically inverted ranking, and with n = 297 that is far outside noise.
+Under `cluster` the same substitution would hurt, so this is not a fix to apply blindly; it is
+evidence about what the strict protocol is measuring.
+
+**What this changes.**
+
+1. `family`-CV blocks 1 and 2 for myotubes and T-cells measure one extreme scenario — a model
+   with no picornaviral actives at all — not an average over five. Quote it as that.
+2. The scenario never occurs at submission: the final model trains on all 1686 rows, with all
+   207 myotube and 300 T-cell actives. Whether it is the right worst case depends entirely on
+   whether the hidden benchmark contains Picornaviridae, which we do not know.
+3. **16.87 is not a floor.** It is a hepatocyte measurement plus one degenerate fold. The
+   honest statement is that under family-disjoint CV, myotube and T-cell ranking among actives
+   is *unmeasurable with this data*, because 98.6% of their actives live in one family.
+4. Hepatocyte performance is the part of our result that survives every test we have run.
+
+Next diagnostic, cheap: rho against maximum Smith-Waterman similarity to training, instead of
+two protocol labels. That turns an unanswerable "18 or 35?" into a curve, and the benchmark's
+own similarity decides where we sit on it.
+
+what changed: nothing in the code. Diagnostic only.
+verdict: **stop quoting the T-cell inversion as a property of the data.** It is one fold with
+three training positives. Hepatocytes carry the only family-independent signal we have.
+
+---
+
 ## 2026-12-20 02:05 — the honest-early-stopping baseline, and a correction I owe the team
 
 The recompute landed. Boosting rounds are now chosen on an inner 80/20 split of the training
