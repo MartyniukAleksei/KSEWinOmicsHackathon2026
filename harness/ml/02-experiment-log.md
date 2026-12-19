@@ -2,15 +2,128 @@
 
 Newest first. Format and the two-numbers rule: see [`README.md`](README.md).
 
-**Status note, 19.12.** Branch A now has both protocols at five seeds — the entry below
-dated 19:41. Branch G, the blend and the length ablation are still single-seed
-`cluster-CV` only; their `family-CV` lines stay `pending` until someone runs
-`.venv/bin/python src/evaluate.py` against them.
+**Status note, 19.12.** Branch A has both protocols at five seeds — the entry dated 19:41.
+The shipped blend now has both protocols too, at one seed, plus a nested check on its
+constants — the top entry. The length ablation is still single-seed `cluster-CV` only; its
+`family-CV` line stays `pending` until someone runs `.venv/bin/python src/evaluate.py`
+against it.
 
 Read the family number as a floor, not as the honest score: holding out Picornaviridae
 leaves **3** active sequences for myotubes and **3** for T cells on the training side, so
 for two of the three cell types the protocol asks for a phenotype the model has three
 examples of.
+
+---
+
+## 2026-12-19 22:4x — the shipped model on both protocols, and the nested check
+
+The shipped model (`src/fit_final.py`), rerun with the CV pass executed **twice**, on the
+`cluster` folds and on the `family` folds of `artifacts/folds.npz`. Constants fitted on the
+cluster out-of-fold matrix only; the family protocol is measured and never tuned against.
+
+```
+cluster-CV:  B1 13.41  B2  7.05  B3  1.50*  B4 16.34  total 38.30  (1 seed, 42)
+family-CV:   B1  4.48  B2  2.86  B3  0.56*  B4  9.30  total 17.20  (1 seed, 42)
+```
+`*` projected analytically at `s = 0.20`; see the calibration section below. At the
+amplitude that would be optimal for the measured rho the ceiling is 1.80 and 0.64.
+
+**Generalisation gap 21.1 points** — larger than branch A's 16.35, because the blend's
+extra terms are themselves cluster-fitted. rho on actives:
+
+| | mtubes | tcell | hepa |
+|---|---:|---:|---:|
+| cluster | +0.248 | +0.414 | +0.512 |
+| family | +0.076 | **−0.259** | +0.401 |
+
+**T cells go negative under the family split.** Not merely weak — anticorrelated. Holding
+out Picornaviridae leaves 3 active T-cell sequences in training, so this is the protocol
+asking for a phenotype the model has three examples of, and the model answering with the
+wrong sign. Hepatocytes, which have Flaviviridae on both sides of the split, hold up
+(0.512 → 0.401). **Only the hepatocyte axis survives a family split at all.**
+
+### The nested check: the constants are *not* overfitted
+
+Each cluster fold scored with `lambda`, `nu_shared`, `nu_cell` chosen on the other four
+folds only, against the same fold scored with the constants chosen on all five. Paired,
+same folds, same model — the only difference is where the constants came from. The
+centring of `g` is refitted per fold too, so the held-out fold leaks nothing.
+
+```
+constants refitted per fold :  38.62 +/- 1.72
+constants from all folds    :  38.71 +/- 1.70
+optimism                    :  +0.09 +/- 0.14
+```
+
+Per-fold picks: `(0.1, 1.5, 0.6)` three times, `(0.05, 1.5, 0.6)` twice. Both `nu` are
+identical in all five folds; only `lambda` moves, between two adjacent grid points.
+
+verdict: **the tuning hole we flagged is not a real hole — close it.** The optimism is
++0.09 points on a 38-point number, well inside the ±1.7 fold-to-fold spread. The limitation
+in `presentation/limitations.md` that said "a nested protocol is needed before the number
+is quotable" has now been run, and it clears the number. What makes 38.30 optimistic is the
+**protocol**, not the tuning: 21 points against 0.09, a factor of 230.
+
+### The calibration scale `s`: the old sweep had no signal, confirmed
+
+Confirming Heorhii's derivation (`origin/main 032fdd4`) with an independent measurement on
+this out-of-fold matrix. Block 3 for the calibrated prediction, scored three ways:
+
+| s | via `rmse_at(rho)` | empirical, train actives | amplitude-aware |
+|---:|---:|---:|---:|
+| 0.002 | 1.800 | 0.000 | 0.029 |
+| 0.05 (shipped) | 1.800 | 0.000 | 0.650 |
+| 0.20 | 1.800 | 0.000 | 1.497 |
+| 0.25 | 1.800 | 0.068 | 1.549 |
+| 1.00 | 1.800 | 0.000 | 0.000 |
+
+**Both of the paths the original sweep could have taken are degenerate.** `rmse_at(rho)`
+returns the identical 1.800 at every `s`, because Spearman is invariant under a positive
+rescale — it reports the *ceiling*, not what the shipped amplitude delivers. The empirical
+train proxy is 0.000 almost everywhere, because the constant-kappa RMSE on train already
+exceeds the leaflet `R_hi`. **The shipped 0.05 was an arbitrary pick out of a flat sweep,
+and so is anything a wider grid returns.** Do not read the earlier note about "the optimum
+sitting on the edge of the grid" as a result; there was no optimum to sit anywhere.
+
+The third column is the same analytic decomposition Heorhii used, made a function of the
+amplitude instead of assuming it optimal:
+`RMSE(s)^2 = sd_hat^2 + R_hi^2 − 2·rho·sd_hat·R_hi`, bottoming out at `sd_hat = rho·R_hi`.
+It is a derivation discretised for printing, **not a search**, and `src/fit_final.py` no
+longer picks `s` from any grid: `S_SHARED = 0.20` is a constant with the derivation in the
+comment, and `S_GRID` is kept and labelled as diagnostics.
+
+Per-cell optima it implies, with the per-cell `std(y | truly active)` measured here:
+
+| | rho | std(y\|act) | rho·R_hi | implied s_c |
+|---|---:|---:|---:|---:|
+| cluster mtubes | +0.248 | 1.137 | 0.122 | 0.107 |
+| cluster tcell | +0.414 | 1.245 | 0.289 | 0.232 |
+| cluster hepa | +0.512 | 0.646 | 0.198 | 0.306 |
+| family mtubes | +0.076 | 0.826 | 0.037 | 0.045 |
+| family tcell | −0.259 | 0.612 | 0.000 | 0.000 |
+| family hepa | +0.401 | 0.526 | 0.155 | 0.294 |
+
+Per-cell scales are not available to us — measured earlier, they buy +1.28 on block 3 and
+lose −1.92 on block 4 — so one shared value it is. **0.20 against 0.25 is worth 0.05 of a
+point**, on either protocol:
+
+| s | cluster total | family total |
+|---:|---:|---:|
+| 0.14 | 38.17 | 17.09 |
+| **0.20** | **38.30** | **17.20** |
+| 0.25 | 38.35 | 17.25 |
+| 0.26 | 38.36 | 17.26 |
+
+The cluster rho would prefer ~0.26 and the family rho would prefer ~0.05; 0.20 is the
+compromise that does not bet on which the benchmark resembles, and the whole range is worth
+less than a quarter point. **Take 0.20 and stop thinking about it.**
+
+what changed: `main()` in `src/fit_final.py` now runs the CV pass on both protocols,
+reports both, and runs the nested check; `s` became analytic. Weights refitted on the
+shared folds — 9 boosters, 9.4 MB, `artifacts/final/`. `predict.py --self-test` passes,
+two runs byte-identical. The metadata went to `artifacts/final/calibration.proposed.json`;
+`calibration.json` is merged by hand, because more than one lane writes it.
+verdict: **keep.** Quote 38.30 / 17.20, and quote both.
 
 ---
 
