@@ -140,11 +140,15 @@ def main() -> None:
                     help="write artifacts/oof_s4_<set>_<protocol>.npy")
     ap.add_argument("--results", default="artifacts/s4_mc_results.csv",
                     help="scores are appended here and reread on restart")
+    ap.add_argument("--seeds", nargs="+", type=int, default=[SEED],
+                    help="seeds to average the LightGBM sets over; ridge ignores it")
     args = ap.parse_args()
 
     prior = (pd.read_csv(args.results) if os.path.exists(args.results)
-             else pd.DataFrame(columns=["protocol", "set"]))
-    already = set(zip(prior.protocol, prior["set"]))
+             else pd.DataFrame(columns=["protocol", "set", "seed"]))
+    if "seed" not in prior.columns:            # results written before --seeds existed
+        prior["seed"] = SEED
+    already = set(zip(prior.protocol, prior["set"], prior.seed))
     if already:
         print(f"resuming: {len(already)} (protocol, set) pairs already in {args.results}")
 
@@ -173,30 +177,36 @@ def main() -> None:
         print(f"\n{'=' * 78}\nPROTOCOL {pname}  ({len(folds)} folds, "
               f"sizes {[len(v) for _, v in folds]})\n{'=' * 78}", flush=True)
         for name in names:
-            if (pname, name) in already:
-                print(f"  {name:11s} already measured, skipped", flush=True)
+          for seed in args.seeds:
+            if (pname, name, seed) in already:
+                print(f"  {name:11s} seed {seed} already measured, skipped", flush=True)
                 continue
             kind, X = recipes[name]
+            if kind == "ridge" and seed != args.seeds[0]:
+                continue                       # RidgeCV is deterministic
             t0 = time.time()
-            oof = (oof_lgb if kind == "lgb" else oof_ridge)(X, df, folds)
+            oof = (oof_lgb(X, df, folds, seed) if kind == "lgb"
+                   else oof_ridge(X, df, folds))
             r = score(as_submission(df, oof), truth)
             rho = rho_actives(df, oof)
-            rows.append(dict(protocol=pname, set=name, **{k: r[k] for k in
+            rows.append(dict(protocol=pname, set=name, seed=seed,
+                        **{k: r[k] for k in
                         ("block1", "block2", "block3", "block4", "total")},
                         **{f"rho_{c}": rho[c] for c in CELLS}))
-            print(f"  {name:11s} {kind:5s} {X.shape[1]:5d}f  "
+            print(f"  {name:11s} s{seed} {kind:5s} {X.shape[1]:5d}f  "
                   f"B1 {r['block1']:5.2f} B2 {r['block2']:5.2f} "
                   f"B3 {r['block3']:5.2f} B4 {r['block4']:5.2f} "
                   f"TOTAL {r['total']:6.2f}   rho_act "
                   + " ".join(f"{c} {rho[c]:+.3f}" for c in CELLS)
                   + f"   [{time.time() - t0:.0f}s]", flush=True)
             if args.save_oof:
-                save_oof(f"artifacts/oof_s4_{name.replace('+', '_')}_{pname}.npy",
-                         oof, len(df))
+                tag = name.replace("+", "_")
+                suffix = "" if seed == SEED else f"_seed{seed}"
+                save_oof(f"artifacts/oof_s4_{tag}_{pname}{suffix}.npy", oof, len(df))
             pd.DataFrame(rows).to_csv(args.results, index=False)
 
     out = pd.DataFrame(rows)
-    print(f"\n{'=' * 78}\nSUMMARY (seed {SEED})\n{'=' * 78}")
+    print(f"\n{'=' * 78}\nSUMMARY\n{'=' * 78}")
     print(out.to_string(index=False, float_format=lambda v: f"{v:7.3f}"))
 
 

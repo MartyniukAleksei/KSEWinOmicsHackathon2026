@@ -202,6 +202,31 @@ over the main model (seeds 42–46). On family CV, those differences are −0.16
 leaves only three training actives; one seed's active RMSE reaches 534.664. This branch
 must not be presented as a general improvement without both protocols.
 
+**Our tcell activity ranking is anti-correlated with the truth once families are
+disjoint.** Under the `family` protocol, ρ among the true actives for tcell is **−0.266**
+for branch A (seeds 42–44), and it stays between −0.20 and −0.34 for every variant lane S4
+measured, embeddings included. Under `cluster` the same quantity is +0.32. Block 2 for
+tcell is therefore not merely weak off-family — it is pointed the wrong way, and its
+contribution is being floored at 0 by the scorer rather than earned. 300 tcell actives in
+1686 rows, concentrated in a few families, is the likely cause. We do not have a fix;
+we have the measurement. See `harness/ml/04-s4-frozen-rnafm-embeddings.md`.
+
+**Frozen pretrained RNA embeddings did not help the quantity we needed.** Lane S4 ran
+`multimolecule/rnafm` (99.5M params, 1026 positions, nothing truncated — verified) over all
+1686 sequences and added two mean-poolings to branch A. On their own the embeddings score
+21.4 / 24.6 (`cluster`) against branch A's 35.5, and 7.0 / 13.1 (`family`) against 18.1.
+Added to branch A they cost −0.45 under `cluster` and gain +1.70 ± 0.10 under `family`
+(three paired seeds) — but that gain is entirely blocks 1 and 4; block 2 falls 2.74 → 2.43
+and ρ on actives improves on none of the three cell types. This is the published
+expectation for frozen nucleotide-model embeddings on ~1700 examples, and it held. The
+neural branches (M-B, M-E) were not started: the kill-gate was 03:30 and the cheap evidence
+that would have motivated them came back negative.
+
+**A dependency window, worth saying out loud as a failure mode.** `multimolecule` imports
+only under torch 2.8.0 + transformers 5.27.1 with `kernels` uninstalled: torch ≥ 2.16 drops
+`torch.jit.script`, which it calls at import time, and transformers < 5 lacks
+`transformers.initialization`. Both fail at import. Anyone reproducing this needs the pin.
+
 ---
 
 ## To add as we go
