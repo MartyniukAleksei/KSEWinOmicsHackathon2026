@@ -12,8 +12,24 @@ of shipping a model rather than a table of answers. A structure cache keyed by
 the hash of the input sequences is written next to the artifacts, so a second
 run on the same file is fast; a different file recomputes.
 
-Self-test on sequences that exist nowhere in the training set:
+Branches
+--------
+The script is a composition of *branches*. A branch is anything that can turn a
+list of sequences into one log2 prediction per cell type:
 
+    branch.predict_log2(sequences, cells) -> {cell: np.ndarray}   # log2 scale
+
+Branches are registered by kind (`lightgbm`, `rnafm`, ...) and selected by a
+config, never hard-coded: see `harness/ml/05-branch-interface.md`. The blend of
+their log2 outputs, the shared-scale calibration (`s = 0.20`, derived
+analytically as rho * R_hi) and the log2 -> ratio conversion are shared and
+identical for every branch, so adding a branch cannot change how the output is
+scaled.
+
+With no config file present exactly one branch runs, `lightgbm`, and the output
+is bit-for-bit what it was before branches existed.
+
+    .venv/bin/python src/predict.py --list-branches
     .venv/bin/python src/predict.py --self-test
 """
 
@@ -25,6 +41,7 @@ import json
 import os
 import sys
 import tempfile
+from typing import Callable
 
 import lightgbm as lgb
 import numpy as np
@@ -35,8 +52,15 @@ from config import CELLS  # noqa: E402
 from features import build_features  # noqa: E402
 
 ART_DIR = "artifacts/final"
+BRANCH_CONFIG = "artifacts/branches.json"
 CLIP_LO, CLIP_HI = 1e-6, 1e3
 VALID_BASES = set("ACGTUN")
+
+#: Used when `artifacts/branches.json` is absent. One branch, weight 1, which
+#: is the pre-branch behaviour exactly.
+DEFAULT_SPECS: tuple[dict, ...] = (
+    {"name": "lgbm", "kind": "lightgbm", "weight": 1.0, "required": True},
+)
 
 
 # ------------------------------------------------------------- validation
@@ -83,14 +107,19 @@ def validate_output(out: pd.DataFrame, src: pd.DataFrame) -> None:
 
 # ---------------------------------------------------------------- model
 
-def load_model(art_dir: str = ART_DIR):
+def load_meta(art_dir: str = ART_DIR) -> dict:
+    """calibration.json alone: the constants every branch shares."""
     meta_path = os.path.join(art_dir, "calibration.json")
     if not os.path.exists(meta_path):
         raise FileNotFoundError(
             f"{meta_path} not found. Fit and serialise the model first:\n"
             f"  .venv/bin/python src/fit_final.py")
     with open(meta_path) as fh:
-        meta = json.load(fh)
+        return json.load(fh)
+
+
+def load_model(art_dir: str = ART_DIR):
+    meta = load_meta(art_dir)
     boosters = {}
     for c in meta["cells"]:
         for stage in ("reg_full", "clf", "reg_act"):
@@ -101,8 +130,12 @@ def load_model(art_dir: str = ART_DIR):
     return meta, boosters
 
 
-def predict_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
-    """The composition from harness/ml/03-heorhii-scoring-and-experiments.md (separation theorem, shared-scale calibration, branch G)."""
+def compose_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
+    """The composition from harness/ml/03-heorhii-scoring-and-experiments.md (separation theorem, branch G).
+
+    Returns the uncalibrated log2 score per cell type; `calibrate` is applied
+    once to the blend of every branch, not here.
+    """
     cells = meta["cells"]
     reg_full, logit_p, y_act = {}, {}, {}
     for c in cells:
@@ -114,12 +147,18 @@ def predict_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
     lam = meta["lambda"]
     g = {c: y_act[c] + lam * logit_p[c] - meta["mean_g"][c] for c in cells}
     shared = sum(g[c] for c in cells) / len(cells)
-    y = {c: reg_full[c] + meta["nu_shared"] * shared
-            + meta["nu_cell"] * (g[c] - shared) for c in cells}
+    return {c: reg_full[c] + meta["nu_shared"] * shared
+               + meta["nu_cell"] * (g[c] - shared) for c in cells}
 
-    # Shared-scale calibration: blocks 1, 2 and 4 are rank-invariant under it,
-    # block 3 is the only one it moves. The centring quantile uses pi_c, the
-    # known active fraction, applied to this file's own predictions.
+
+def calibrate(y: dict, meta: dict, cells) -> dict:
+    """Shared-scale calibration, applied once to the blended log2 score.
+
+    Blocks 1, 2 and 4 are rank-invariant under it; block 3 is the only one it
+    moves. The centring quantile uses pi_c, the known active fraction, applied
+    to this file's own predictions. `s` is shared across cell types on purpose:
+    per-cell amplitudes break block 4 (see harness/team/03-parallel-work-plan.md).
+    """
     out = {}
     for c in cells:
         thr = np.quantile(y[c], 1 - meta["pi"][c])
@@ -129,31 +168,216 @@ def predict_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
     return out
 
 
-def run(in_path: str, out_path: str, art_dir: str = ART_DIR) -> pd.DataFrame:
+def predict_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
+    """Back-compatible helper: compose and calibrate the LightGBM branch."""
+    return calibrate(compose_log2(X, meta, boosters), meta, meta["cells"])
+
+
+# --------------------------------------------------------------- branches
+
+BRANCH_REGISTRY: dict[str, Callable[..., object]] = {}
+
+
+def register_branch(kind: str):
+    """Register a factory `make(**spec) -> branch` under `kind`.
+
+    A branch object needs three things and nothing else:
+      * `name`             - a label for logs,
+      * `available()`      - cheap, no heavy imports, no weights loaded,
+      * `predict_log2(sequences, cells) -> {cell: np.ndarray}` in log2 scale.
+    `why_unavailable()` is optional and only used for the log line.
+    """
+    def deco(fn):
+        BRANCH_REGISTRY[kind] = fn
+        return fn
+    return deco
+
+
+class LightGbmBranch:
+    """The 9-booster A+G composition in `artifacts/final/`."""
+
+    def __init__(self, name: str = "lgbm", art_dir: str = ART_DIR, **_ignored):
+        self.name = name
+        self.art_dir = art_dir
+        self._loaded = None
+
+    def available(self) -> bool:
+        return os.path.exists(os.path.join(self.art_dir, "calibration.json"))
+
+    def why_unavailable(self) -> str:
+        return f"no calibration.json in {self.art_dir}/ (run src/fit_final.py)"
+
+    def load(self):
+        if self._loaded is None:
+            self._loaded = load_model(self.art_dir)
+        return self._loaded
+
+    @property
+    def meta(self) -> dict:
+        return self.load()[0]
+
+    def predict_log2(self, sequences, cells) -> dict:
+        meta, boosters = self.load()
+        tag = "infer_" + hashlib.sha256(
+            "".join(sequences).encode()).hexdigest()[:12]
+        print(f"Featurising {len(sequences)} sequences (cache tag {tag}) ...")
+        X = build_features(list(sequences), use_structure=True, do_pf=True,
+                           cache_tag=tag)
+        missing = [f for f in meta["features"] if f not in X.columns]
+        if missing:
+            raise ValueError(f"feature mismatch: {len(missing)} columns the "
+                             f"model was trained on are absent, e.g. "
+                             f"{missing[:5]}")
+        X = X[meta["features"]]
+        y = compose_log2(X, meta, boosters)
+        absent = [c for c in cells if c not in y]
+        if absent:
+            raise ValueError(f"the LightGBM artifacts have no head for "
+                             f"{absent}; they cover {list(y)}")
+        return {c: y[c] for c in cells}
+
+
+@register_branch("lightgbm")
+def _make_lightgbm(**spec):
+    return LightGbmBranch(**spec)
+
+
+@register_branch("rnafm")
+def _make_rnafm(**spec):
+    from branch_rnafm import make_branch  # torch stays out of this module
+    return make_branch(**spec)
+
+
+def load_specs(path: str | None = None) -> list[dict]:
+    """Branch specs, from JSON if present, else the LightGBM-only default.
+
+    The file is a list, or `{"branches": [...]}`; each entry is
+    `{"name", "kind", "weight", "required", "zscore", ...}` and any extra key
+    is handed to the branch factory (e.g. `ckpt_dir`, `device`).
+    """
+    path = path or BRANCH_CONFIG
+    if os.path.exists(path):
+        with open(path) as fh:
+            cfg = json.load(fh)
+        specs = cfg["branches"] if isinstance(cfg, dict) else cfg
+        if not specs:
+            raise ValueError(f"{path} lists no branches")
+    else:
+        specs = DEFAULT_SPECS
+    out = []
+    for i, s in enumerate(specs):
+        s = dict(s)
+        if "kind" not in s:
+            raise ValueError(f"{path}: branch #{i} has no 'kind'")
+        if s["kind"] not in BRANCH_REGISTRY:
+            raise ValueError(f"{path}: unknown branch kind {s['kind']!r}; "
+                             f"known kinds: {sorted(BRANCH_REGISTRY)}")
+        s.setdefault("name", s["kind"])
+        s.setdefault("weight", 1.0)
+        s.setdefault("required", False)
+        s.setdefault("zscore", False)
+        if float(s["weight"]) < 0:
+            raise ValueError(f"{path}: branch {s['name']} has a negative weight")
+        out.append(s)
+    return out
+
+
+def build_branches(specs: list[dict]) -> list[tuple[dict, object]]:
+    """Instantiate every spec. Construction must stay cheap: no weights yet."""
+    built = []
+    for s in specs:
+        kwargs = {k: v for k, v in s.items()
+                  if k not in ("kind", "weight", "required", "zscore")}
+        built.append((s, BRANCH_REGISTRY[s["kind"]](**kwargs)))
+    return built
+
+
+def _zscore(v: np.ndarray) -> np.ndarray:
+    sd = float(np.std(v))
+    return (v - float(np.mean(v))) / sd if sd > 0 else v - float(np.mean(v))
+
+
+def run_branches(sequences, specs: list[dict], cells) -> dict:
+    """Run every available branch and blend their log2 outputs.
+
+    A branch whose weights are not on disk is skipped with a warning unless its
+    spec says `"required": true`, so a half-downloaded checkpoint degrades to
+    the branches that are present instead of taking inference down. A single
+    branch is passed through untouched: no arithmetic, hence no chance of a
+    last-bit difference against the pre-branch pipeline.
+    """
+    active = []
+    for spec, branch in build_branches(specs):
+        if not branch.available():
+            why = getattr(branch, "why_unavailable", lambda: "weights absent")()
+            if spec["required"]:
+                raise FileNotFoundError(
+                    f"branch {spec['name']} is marked required but {why}")
+            print(f"  branch {spec['name']:10s} SKIPPED ({why})")
+            continue
+        if float(spec["weight"]) == 0.0:
+            print(f"  branch {spec['name']:10s} SKIPPED (weight 0)")
+            continue
+        active.append((spec, branch))
+    if not active:
+        raise RuntimeError("no branch is available; nothing to predict with")
+
+    print("Branches: " + ", ".join(
+        f"{s['name']}(w={float(s['weight']):g}"
+        f"{', z' if s['zscore'] else ''})" for s, _ in active))
+
+    outs = []
+    for spec, branch in active:
+        y = branch.predict_log2(list(sequences), cells)
+        for c in cells:
+            y[c] = np.asarray(y[c], dtype=float)
+            if y[c].shape != (len(sequences),):
+                raise ValueError(f"branch {spec['name']} returned "
+                                 f"{y[c].shape} for {c}, expected "
+                                 f"({len(sequences)},)")
+            if not np.isfinite(y[c]).all():
+                raise ValueError(f"branch {spec['name']} returned non-finite "
+                                 f"log2 values for {c}")
+            if spec["zscore"]:
+                y[c] = _zscore(y[c])
+        outs.append((float(spec["weight"]), y))
+
+    if len(outs) == 1:
+        return outs[0][1]
+    total = sum(w for w, _ in outs)
+    if total <= 0:
+        raise ValueError("branch weights sum to zero")
+    return {c: sum(w * y[c] for w, y in outs) / total for c in cells}
+
+
+def run(in_path: str, out_path: str, art_dir: str = ART_DIR,
+        branch_config: str | None = None) -> pd.DataFrame:
     src = read_input(in_path)
-    meta, boosters = load_model(art_dir)
 
-    tag = "infer_" + hashlib.sha256(
-        "".join(src.sequence).encode()).hexdigest()[:12]
-    print(f"Featurising {len(src)} sequences (cache tag {tag}) ...")
-    X = build_features(src.sequence.tolist(), use_structure=True,
-                       do_pf=True, cache_tag=tag)
+    specs = load_specs(branch_config)
+    for s in specs:
+        if s["kind"] == "lightgbm":
+            s.setdefault("art_dir", art_dir)
 
-    missing = [f for f in meta["features"] if f not in X.columns]
-    if missing:
-        raise ValueError(f"feature mismatch: {len(missing)} columns the model "
-                         f"was trained on are absent, e.g. {missing[:5]}")
-    X = X[meta["features"]]
+    # Calibration constants are shared by every branch and live with the
+    # LightGBM artifacts, which always ship.
+    meta = load_meta(art_dir)
+    cells = list(meta["cells"])
+    if set(cells) != set(CELLS):
+        raise ValueError(f"artifacts cover {cells} but config.CELLS is "
+                         f"{list(CELLS)}; refit before predicting")
 
-    y = predict_log2(X, meta, boosters)
+    y = run_branches(src.sequence.tolist(), specs, cells)
+    y = calibrate(y, meta, cells)
+
     out = src[["guid", "sequence"]].copy()
-    for c in meta["cells"]:
+    for c in cells:
         out[f"rel_{c}"] = np.clip(np.power(2.0, np.clip(y[c], -30, 30)),
                                   CLIP_LO, CLIP_HI)
     validate_output(out, src)
     out.to_csv(out_path, index=False)
-    print(f"Wrote {out_path}: {len(out)} rows, {len(meta['cells'])} cell types")
-    for c in meta["cells"]:
+    print(f"Wrote {out_path}: {len(out)} rows, {len(cells)} cell types")
+    for c in cells:
         v = out[f"rel_{c}"]
         print(f"  rel_{c:7s} min={v.min():.3e}  median={v.median():.3e}  "
               f"max={v.max():.3e}")
@@ -162,7 +386,26 @@ def run(in_path: str, out_path: str, art_dir: str = ART_DIR) -> pd.DataFrame:
 
 # --------------------------------------------------------------- self-test
 
-def self_test(art_dir: str = ART_DIR) -> None:
+def list_branches(art_dir: str = ART_DIR,
+                  branch_config: str | None = None) -> None:
+    specs = load_specs(branch_config)
+    for s in specs:
+        if s["kind"] == "lightgbm":
+            s.setdefault("art_dir", art_dir)
+    src = branch_config or BRANCH_CONFIG
+    print(f"branch config: {src}"
+          f"{'' if os.path.exists(src) else ' (absent, using the default)'}")
+    for spec, branch in build_branches(specs):
+        ok = branch.available()
+        why = "" if ok else "  <- " + getattr(
+            branch, "why_unavailable", lambda: "weights absent")()
+        print(f"  {spec['name']:10s} kind={spec['kind']:9s} "
+              f"w={float(spec['weight']):<5g} "
+              f"required={str(spec['required']):5s} "
+              f"{'READY' if ok else 'MISSING'}{why}")
+
+
+def self_test(art_dir: str = ART_DIR, branch_config: str | None = None) -> None:
     """End-to-end run on sequences that are not in the training set."""
     rng = np.random.default_rng(0)
     rows = []
@@ -174,12 +417,19 @@ def self_test(art_dir: str = ART_DIR) -> None:
         src = os.path.join(tmp, "in.csv")
         dst = os.path.join(tmp, "out.csv")
         pd.DataFrame(rows).to_csv(src, index=False)
-        out = run(src, dst, art_dir)
-        again = run(src, os.path.join(tmp, "out2.csv"), art_dir)
+        out = run(src, dst, art_dir, branch_config)
+        again = run(src, os.path.join(tmp, "out2.csv"), art_dir, branch_config)
         same = out.equals(again)
+        with open(dst, "rb") as fh:
+            b1 = fh.read()
+        with open(os.path.join(tmp, "out2.csv"), "rb") as fh:
+            b2 = fh.read()
+        byte_same = b1 == b2
     print(f"\nself-test: {len(out)} synthetic rows predicted, "
           f"repeat run identical: {same}")
+    print(f"self-test: output files byte-identical: {byte_same}")
     assert same, "two runs on the same input disagree"
+    assert byte_same, "two runs wrote different bytes"
     print("self-test PASSED")
 
 
@@ -188,14 +438,20 @@ def main() -> None:
     ap.add_argument("input", nargs="?", help="submission-formatted CSV")
     ap.add_argument("output", nargs="?", help="where to write predictions")
     ap.add_argument("--artifacts", default=ART_DIR)
+    ap.add_argument("--branches", default=None,
+                    help=f"branch config JSON (default {BRANCH_CONFIG})")
+    ap.add_argument("--list-branches", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
+    if a.list_branches:
+        list_branches(a.artifacts, a.branches)
+        return
     if a.self_test:
-        self_test(a.artifacts)
+        self_test(a.artifacts, a.branches)
         return
     if not a.input or not a.output:
         ap.error("give an input and an output path, or --self-test")
-    run(a.input, a.output, a.artifacts)
+    run(a.input, a.output, a.artifacts, a.branches)
 
 
 if __name__ == "__main__":
