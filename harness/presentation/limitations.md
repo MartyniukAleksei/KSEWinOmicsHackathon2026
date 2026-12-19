@@ -123,10 +123,16 @@ against 292 enteroviruses, so there is too little content signal to learn and th
 leans on length instead. Since hepatocytes sit on two of the three block 4 pairs, this is a
 limitation of block 4 as much as of block 2.
 
-**Our blend weights were tuned on the data they are scored on.** The +1.02 gain from adding
-branch G, and the calibration scale, were both chosen on the same out-of-fold matrix used to
-report the result. The cluster bootstrap (400 resamples, gain positive in 100%) tests
-stability, not generalization. A nested protocol is needed before the number is quotable.
+**Our blend weights were tuned on the data they are scored on — measured, and a third of
+the gain was optimism.** Nested selection, 19.12 22:48: choosing `nu` on four folds and
+scoring the fifth gives **+0.386** against the **+0.620** the sweep claimed. The gain
+survives, 38% smaller. Per-fold picks disagreed — (1.0, 0.4) three times, (1.0, 0.5) and
+(0.7, 0.3) once each — which is what a noisy objective looks like, and the shipped weights
+(1.5, 0.6) land within noise of the sweep optimum, so precision in these scalars is false.
+The cluster bootstrap (400 resamples, gain positive in 100%) tested stability, not
+generalisation, and we should have said so at the time rather than after measuring. The
+block-3 scale is no longer implicated: it is now derived from rho and R_hi, not swept.
+Still open: the nested check covers the cluster protocol only.
 
 **Assay noise bounds what any model can reach.** In comparable MPRA work, models reach
 Spearman 0.14–0.28 against a replicate ceiling of 0.40. We do not know this assay's

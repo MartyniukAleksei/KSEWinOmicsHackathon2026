@@ -14,6 +14,45 @@ examples of.
 
 ---
 
+## 2026-12-19 22:48 — a third of the blend gain was selection optimism
+
+`nu_shared` and `nu_cell` were chosen by sweeping them on the same out-of-fold matrix the
+result was read off. Two free scalars and a noisy objective: some of the +0.62 could be the
+sweep fitting fold noise. Measured it instead of assuming. `work/cv/nested_blend.py`.
+
+Nested selection: for each outer cluster fold the pair is chosen on the other four folds
+only and applied to the held-out rows, then the assembled full-length vector is scored once,
+so no row is ever scored under a pair that saw it. Nothing is retrained — the branch OOF
+matrices are fixed inputs and only the two scalars are re-selected.
+
+```
+branch A alone                   35.833   (blocks 1 + 2 + 4)
+selected and scored on all rows  36.452   gain +0.620   <- what we published
+nested selection                 36.219   gain +0.386   <- honest
+                                          optimism +0.234
+```
+
+**The gain is real but 38% smaller than claimed.** Per-fold picks were (1.0, 0.4) three
+times, (1.0, 0.5) once and (0.7, 0.3) once — stable enough that the optimism is modest
+rather than ruinous, but they do disagree, which is the signature of a noisy objective.
+
+Also checked the shipped weights, `nu = (1.5, 0.6)`, against the sweep optimum `(1.0, 0.4)`:
+36.283 against 36.452 on our matrices. Within noise, and the comparison is approximate
+anyway because `oof_variantG` was computed at `lambda = 0.3` while the shipped model uses
+0.1, so its `g` is not exactly ours. **Not worth changing** — the honest reading is that any
+pair in this neighbourhood performs the same and precision here is false.
+
+Scope: cluster protocol only. The family-disjoint version needs branch G's OOF under that
+protocol, which does not exist yet.
+
+The block-3 scale is not implicated. It is derived from rho and R_hi rather than swept, so
+it has nothing to leak.
+
+what changed: nothing in the pipeline. A measurement of what an earlier number was worth.
+verdict: **quote +0.386, not +0.62.** Corrected in `presentation/limitations.md`.
+
+---
+
 ## 2026-12-19 22:05 — calibration scale raised from 0.05 to 0.20
 
 Acted on the entry below. `artifacts/final/calibration.json`, one line, `s: 0.05 -> 0.2`.
