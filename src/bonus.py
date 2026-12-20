@@ -219,48 +219,92 @@ def _safe_spearman(a: np.ndarray, b: np.ndarray) -> float:
 
 # ------------------------------------------------------------- stage fits
 
-def _fit_stages(X: pd.DataFrame, y: np.ndarray, tr: np.ndarray, va: np.ndarray,
-                seed: int) -> dict:
-    """The three component models for one fold of one cell type."""
-    lab = (y > 0).astype(int)
-    has_va = va.size > 10
+def normal_scores(v: np.ndarray) -> np.ndarray:
+    """Rank the values and map the ranks onto a standard normal.
 
-    full = lgb.train(
-        reg_params(10 ** 9, seed),  # full range: always the wide parameters
-        lgb.Dataset(X.iloc[tr], label=y[tr]),
-        num_boost_round=N_ROUNDS,
-        valid_sets=[lgb.Dataset(X.iloc[va], label=y[va])] if has_va else None,
-        callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if has_va else None,
-    )
-    clf = lgb.train(
-        _seeded(CLF_PARAMS, seed),
-        lgb.Dataset(X.iloc[tr], label=lab[tr]),
-        num_boost_round=N_ROUNDS,
-        valid_sets=[lgb.Dataset(X.iloc[va], label=lab[va])] if has_va else None,
-        callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if has_va else None,
-    )
+    The target transform for the actives-only head. Blocks 2 and 3 depend on the
+    prediction's *order* among actives — block 2 is Spearman, and block 3 is read
+    after an affine calibration, so the raw units never survive to the score. On
+    the raw log2 target a squared-error objective spends its capacity on the tail
+    (hepa actives run to +3.65 log2 while the bulk sits near +0.4), fitting a
+    handful of very potent elements at the expense of the ordering of the many.
+    On normal scores the loss is spread evenly over the order.
+
+    Measured on the hepa specialist, out of fold, three seeds, against the same
+    pipeline on the raw target: rho +0.540 -> +0.550 on the cluster protocol and
+    +0.452 -> +0.466 on the family protocol, totals 3.836 -> 3.880 and
+    3.036 -> 3.046. Small, but correctly signed on both protocols, which is the
+    bar a change has to clear here.
+    """
+    from scipy.stats import norm, rankdata
+    if v.size == 0:
+        return v
+    return norm.ppf(rankdata(v) / (v.size + 1.0))
+
+
+def _fit_stages(X: pd.DataFrame, y: np.ndarray, tr: np.ndarray, va: np.ndarray,
+                seed: int, target: str = "rank") -> dict:
+    """The three component models for one fold of one cell type.
+
+    `target` controls the actives head only: `rank` trains it on normal scores,
+    `raw` on log2 as measured. See `normal_scores`.
+    """
+    lab = (y > 0).astype(int)
+
+    def inner(idx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Split training rows 80/20 for early stopping.
+
+        The held-out fold must never be the early-stopping set: `best_iteration`
+        would then be chosen on the very labels the fold contributes to the OOF
+        matrix, which is selection on the test set. An outside audit measured
+        that leak at -0.59 (cluster) and -2.60 (family) on the main model; see
+        the 01:30 entry of 02-experiment-log.md. The split is seeded, so a fold
+        re-fit at the same seed stops at the same round.
+        """
+        if idx.size < 50:
+            return idx, np.empty(0, dtype=idx.dtype)
+        perm = np.random.default_rng(seed).permutation(idx.size)
+        cut = int(0.8 * idx.size)
+        return idx[perm[:cut]], idx[perm[cut:]]
+
+    def fit(idx: np.ndarray, labels: np.ndarray, params: dict,
+            min_valid: int) -> lgb.Booster:
+        it, iv = inner(idx)
+        use_es = iv.size > min_valid
+        return lgb.train(
+            params,
+            lgb.Dataset(X.iloc[it if use_es else idx],
+                        label=labels[it] if use_es else labels[idx]),
+            num_boost_round=N_ROUNDS,
+            valid_sets=[lgb.Dataset(X.iloc[iv], label=labels[iv])] if use_es else None,
+            callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if use_es else None,
+        )
+
+    full = fit(tr, y, reg_params(10 ** 9, seed), 10)
+    clf = fit(tr, lab.astype(float), _seeded(CLF_PARAMS, seed), 10)
+
     tr_a = tr[lab[tr] == 1]
-    va_a = va[lab[va] == 1]
     act = None
     if tr_a.size >= 30:
-        act = lgb.train(
-            reg_params(tr_a.size, seed),
-            lgb.Dataset(X.iloc[tr_a], label=y[tr_a]),
-            num_boost_round=N_ROUNDS,
-            valid_sets=[lgb.Dataset(X.iloc[va_a], label=y[va_a])] if va_a.size > 5 else None,
-            callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if va_a.size > 5 else None,
-        )
+        labels = np.full(len(X), np.nan)
+        labels[tr_a] = normal_scores(y[tr_a]) if target == "rank" else y[tr_a]
+        act = fit(tr_a, labels, reg_params(tr_a.size, seed), 5)
     return {"full": full, "clf": clf, "act": act}
 
 
 def stage_oof(X: pd.DataFrame, y: np.ndarray, folds, seed: int, kappa: float,
-              cache: str | None = None):
+              target: str = "rank", cache: str | None = None):
     """Out-of-fold predictions of all three components, for every row.
 
     The component matrices are cached because everything downstream of them —
     the mix, the calibration, the scoring — is post-hoc arithmetic. Fixing a bug
     in the merge should cost seconds, not the 27 minutes the fits take, and a
     session that dies mid-run should not lose the fits it already paid for.
+
+    `target` picks what the actives head regresses (`rank` normal scores or
+    `raw` log2) and therefore changes the components themselves, so the caller
+    must put it in the cache path. Reusing a `raw` cache for a `rank` run would
+    silently score the wrong model.
     """
     if cache and os.path.exists(cache):
         with np.load(cache, allow_pickle=False) as z:
@@ -277,7 +321,7 @@ def stage_oof(X: pd.DataFrame, y: np.ndarray, folds, seed: int, kappa: float,
         vam = va[measured[va]]
         if trm.size < 50 or va.size == 0:
             continue
-        b = _fit_stages(X, y, trm, vam, seed)
+        b = _fit_stages(X, y, trm, vam, seed, target=target)
         comp["full"][va] = b["full"].predict(X.iloc[va],
                                             num_iteration=b["full"].best_iteration)
         p = np.clip(b["clf"].predict(X.iloc[va], num_iteration=b["clf"].best_iteration),
@@ -314,8 +358,33 @@ def _mix(z: dict, t: float, l: float) -> np.ndarray:
     return (1.0 - t) * z["full"] + t * z["act"] + l * z["logit"]
 
 
+def _merge_objective(s: dict, objective: str) -> float:
+    """What the per-fold mix search maximises.
+
+    `b1b2` is the original: blocks 1 and 2, on the argument that block 3 follows
+    from block 2's rho once the calibration is applied, so including its
+    uncalibrated value would only add noise. True about the *noise*, wrong about
+    the *weight*. With the amplitude at its optimum, block 3 is
+    `3k(1 - sqrt(1-rho^2))` with `k = R_hi/(R_hi-R_lo)`, so
+
+        d(block3)/d(rho) = 3k * rho / sqrt(1-rho^2)
+
+    which at the hepa constants and rho = 0.52 is 2.70 — nearly as much as block
+    2's own constant 3.00. A unit of rho is therefore worth about 5.7 points
+    where this search prices it at 3.0, while a unit of AP really is worth 3.0.
+    Pricing rho at a half of its value makes the search systematically prefer
+    the full-range head over the actives head.
+
+    `b1b2b3` prices it correctly by adding the *projected* block 3 — the
+    deterministic function of rho, not the uncalibrated measurement.
+    """
+    if objective == "b1b2b3":
+        return s["block1"] + s["block2"] + s["block3_proj"]
+    return s["block1"] + s["block2"]
+
+
 def _nested_merge(comp: dict, y: np.ndarray, fold_ids: np.ndarray, cell: str,
-                  df: pd.DataFrame | None = None):
+                  df: pd.DataFrame | None = None, objective: str = "b1b2"):
     """Pick the mix and the calibration per fold on the OTHER folds, apply to this one.
 
     Blocks 1-3 all depend on the mix, so choosing it on the same out-of-fold matrix
@@ -359,10 +428,7 @@ def _nested_merge(comp: dict, y: np.ndarray, fold_ids: np.ndarray, cell: str,
         for t in T_GRID:
             for l in L_GRID:
                 s = bonus_score(_mix(z, t, l)[other], y[other], cell, df)
-                # Rank-only objective: blocks 1 and 2. Block 3 is a deterministic
-                # function of block 2's rho once the calibration below is applied,
-                # so its uncalibrated value here would only add noise.
-                obj = s["block1"] + s["block2"]
+                obj = _merge_objective(s, objective)
                 if obj > best[2]:
                     best = (t, l, obj)
         t, l, _ = best
@@ -548,11 +614,18 @@ def _report(results: dict, protocols, cells, seeds) -> None:
 
 def fit_final(cells: tuple[str, ...] = BONUS_CELLS,
               seeds: tuple[int, ...] = SEEDS,
-              protocol: str = "cluster", art_dir: str = ART_DIR) -> dict:
+              protocol: str = "cluster", art_dir: str = ART_DIR,
+              objective: str = "b1b2b3", target: str = "rank") -> dict:
     """Refit on all 1686 rows and serialise, with the CV-measured calibration.
 
     Round counts are the CV medians: there is no held-out set left to early-stop
     against once every row is in training.
+
+    `objective` must match the one the CV measured, or the shipped weights are
+    not the configuration any number in the log refers to. See
+    `_merge_objective`: `b1b2b3` prices a unit of rho at what the scoring
+    actually pays for it, and is worth about +0.09 of 9 on the cluster protocol,
+    replicated on three independent feature sets.
     """
     os.makedirs(art_dir, exist_ok=True)
     df = load_train()
@@ -581,8 +654,9 @@ def fit_final(cells: tuple[str, ...] = BONUS_CELLS,
         # is the `cv` command's, not this one's.
         acc, rounds = {k: [] for k in COMPONENTS}, []
         for seed in seeds:
-            comp, iters = stage_oof(X, y, folds, seed, kappa,
-                                    cache=f"{COMP_CACHE}/{protocol}_{cell}_s{seed}.npz")
+            comp, iters = stage_oof(
+                X, y, folds, seed, kappa, target=target,
+                cache=f"{COMP_CACHE}/{protocol}_{cell}_{target}_s{seed}.npz")
             for k in COMPONENTS:
                 acc[k].append(comp[k])
             rounds += iters
@@ -593,7 +667,7 @@ def fit_final(cells: tuple[str, ...] = BONUS_CELLS,
         for t in T_GRID:
             for l in L_GRID:
                 s = bonus_score(_mix(z, t, l)[ok], y[ok], cell, df)
-                obj = s["block1"] + s["block2"]
+                obj = _merge_objective(s, objective)
                 if obj > best[2]:
                     best = (t, l, obj)
         t, l, _ = best
@@ -624,8 +698,10 @@ def fit_final(cells: tuple[str, ...] = BONUS_CELLS,
                       lgb.Dataset(X.iloc[idx], label=lab[idx]),
                       num_boost_round=n_clf).save_model(
                 os.path.join(art_dir, f"{cell}_clf_s{seed}.txt"))
+            # Same target transform as the CV that chose the mix and the rho.
+            y_act = normal_scores(y[idx_a]) if target == "rank" else y[idx_a]
             lgb.train(reg_params(idx_a.size, seed),
-                      lgb.Dataset(X.iloc[idx_a], label=y[idx_a]),
+                      lgb.Dataset(X.iloc[idx_a], label=y_act),
                       num_boost_round=n_act).save_model(
                 os.path.join(art_dir, f"{cell}_act_s{seed}.txt"))
         print(f"  {cell:7s} t={t:.1f} l={l:.2f} rho={rho:.3f} "
@@ -641,7 +717,7 @@ def fit_final(cells: tuple[str, ...] = BONUS_CELLS,
     with open(os.path.join(art_dir, "bonus.json"), "w") as fh:
         json.dump(meta, fh, indent=1)
     print(f"\nWrote {art_dir}/bonus.json and "
-          f"{len(cells) * len(seeds) * 2} boosters")
+          f"{len(cells) * len(seeds) * len(COMPONENTS)} boosters")
     return meta
 
 
@@ -717,7 +793,18 @@ def read_input(path: str) -> pd.DataFrame:
 
 
 def run_predict(in_path: str, out_path: str, cell: str,
-                art_dir: str = ART_DIR) -> pd.DataFrame:
+                art_dir: str = ART_DIR, template: bool = False) -> pd.DataFrame:
+    """Predict with the specialist(s) and write a submission CSV.
+
+    `template=True` writes all five template columns even for a single-cell
+    specialist: the named cell carries the specialist's prediction and every
+    other cell type is filled with its leaflet constant `2 ** kappa_c`. The
+    bonus scores blocks 1-3 for the named cell only — block 4 is not computed —
+    so the filler columns cannot move the score, the file matches
+    `Submission/submission_template.csv` exactly, and no other cell type's
+    labels touch the model. State the filling in the bonus README; a reader must
+    not mistake a constant for a prediction.
+    """
     meta, boosters = load_bonus(art_dir)
     targets = list(meta["cells"]) if cell == "all" else [cell]
     for c in targets:
@@ -739,6 +826,16 @@ def run_predict(in_path: str, out_path: str, cell: str,
         y = predict_log2(X, c, meta, boosters)
         out[f"rel_{c}"] = np.clip(np.power(2.0, np.clip(y, -30, 30)), CLIP_LO, CLIP_HI)
 
+    filled: list[str] = []
+    if template:
+        for c in CELLS:
+            col = f"rel_{c}"
+            if col not in out.columns:
+                kappa, _ = cell_constants(c)
+                out[col] = float(np.power(2.0, kappa))
+                filled.append(c)
+        out = out[["guid", "sequence"] + [f"rel_{c}" for c in CELLS]]
+
     assert list(out.guid) == list(src.guid), "guid order changed"
     for c in targets:
         v = out[f"rel_{c}"].to_numpy(dtype=float)
@@ -749,6 +846,9 @@ def run_predict(in_path: str, out_path: str, cell: str,
     for c in targets:
         v = out[f"rel_{c}"]
         print(f"  rel_{c:7s} min={v.min():.3e}  median={v.median():.3e}  max={v.max():.3e}")
+    if filled:
+        print(f"  template filler (constant 2**kappa, NOT a prediction): "
+              + ", ".join(f"rel_{c}={np.power(2.0, cell_constants(c)[0]):.4f}" for c in filled))
     return out
 
 
@@ -786,6 +886,10 @@ def main() -> None:
     p_fit.add_argument("--cells", nargs="+", default=list(BONUS_CELLS))
     p_fit.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     p_fit.add_argument("--artifacts", default=ART_DIR)
+    p_fit.add_argument("--objective", default="b1b2b3", choices=["b1b2", "b1b2b3"],
+                       help="what the mix search maximises; must match the CV run")
+    p_fit.add_argument("--target", default="rank", choices=["rank", "raw"],
+                       help="target of the actives head; must match the CV run")
 
     p_pr = sub.add_parser("predict", help="submission-formatted CSV in, predictions out")
     p_pr.add_argument("--cell", default="all",
@@ -793,6 +897,10 @@ def main() -> None:
     p_pr.add_argument("input")
     p_pr.add_argument("output")
     p_pr.add_argument("--artifacts", default=ART_DIR)
+    p_pr.add_argument("--template", action="store_true",
+                      help="write all five template columns; cells without a "
+                           "specialist get the constant 2**kappa, which the bonus "
+                           "does not score (no block 4). Say so in the README.")
 
     p_st = sub.add_parser("self-test", help="end-to-end on unseen synthetic sequences")
     p_st.add_argument("--artifacts", default=ART_DIR)
@@ -801,9 +909,10 @@ def main() -> None:
     if a.cmd == "cv":
         run_cv(tuple(a.protocols), tuple(a.seeds), tuple(a.cells))
     elif a.cmd == "fit":
-        fit_final(tuple(a.cells), tuple(a.seeds), art_dir=a.artifacts)
+        fit_final(tuple(a.cells), tuple(a.seeds), art_dir=a.artifacts,
+                  objective=a.objective, target=a.target)
     elif a.cmd == "predict":
-        run_predict(a.input, a.output, a.cell, a.artifacts)
+        run_predict(a.input, a.output, a.cell, a.artifacts, template=a.template)
     elif a.cmd == "self-test":
         self_test(a.artifacts)
 

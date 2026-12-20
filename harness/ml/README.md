@@ -19,6 +19,22 @@ slide that explains the architecture (`presentation/`).
   the two structural facts about the scoring (only block 3 sees absolute values; blocks 2
   and 3 are one quantity), branches A and G and the blend, and the length investigation.
   Also three model-id corrections that the research snapshot does not list.
+- `02-codex-artifact-inventory.md` — what each OOF matrix in `artifacts/` actually is, and
+  which of them the validator trusts.
+- `04-oof-validator.md` — the leakage gate every new branch has to pass, and what it can
+  and cannot prove.
+- `04-m5-bonus-specialists.md` — the first single-cell-type run, cluster protocol only.
+  Superseded by `BONUS.md` at the repository root for the hepa branch.
+- `05-architecture-decision.md` — the planned architecture, written before the pipeline was
+  measured end to end. Keep for the reasoning; read `06` for what actually ships.
+- `06-architecture-of-record.md` — the architecture of record: the shipped inference path,
+  why each head exists, what was tried and rejected, the gate a new branch must pass, and
+  the numbers that may be quoted. **Living.**
+- `07-ready-made-models-and-why-not.md` — every published IRES model and RNA language model
+  we could find, with weights, licence and the reason each was rejected. The answer to
+  "why not a pretrained model", with names.
+- `08-vienna-rna-performance.md` — where the time actually goes in ViennaRNA. The bpp
+  matrix conversion, not the folding, and the 1000x fix for it.
 
 ## The rule for every number posted here
 

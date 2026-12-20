@@ -33,3 +33,5 @@ artifacts/*
 !artifacts/delta/
 !artifacts/cnnpre/
 artifacts/cnnpre/punp_infer_*.npy
+# Shipped bonus specialist: bonus.py cannot run without these, same reasoning.
+!artifacts/bonus/

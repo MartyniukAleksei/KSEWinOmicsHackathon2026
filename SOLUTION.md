@@ -117,6 +117,12 @@ install_name_tool -add_rpath "$SP/sklearn/.dylibs" "$SP/xgboost/lib/libxgboost.d
 
 ---
 
+## Бонус
+
+Спеціаліст по гепатоцитах — окремий деліверабл: [`BONUS.md`](BONUS.md). Код у
+`src/bonus.py`, ваги в `artifacts/bonus/`, сабміт через
+`python src/bonus.py predict --cell hepa --template benchmark.csv out.csv`.
+
 ## Чого ще немає
 
 Нейромережеві гілки, передтреновані RNA-енкодери, передтренування на GSE74277, стекінг,
