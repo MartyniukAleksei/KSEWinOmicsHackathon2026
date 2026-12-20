@@ -15,6 +15,55 @@ examples of.
 
 ---
 
+## 2026-12-20 10:30 — Inference picks its own configuration (`src/select_best.py`), both protocols, 5 seeds
+
+```
+incumbent  m0, shipped A+G composition     cluster 34.360 +/- 0.18   family 16.865 +/- 1.29
+selected   m0 + hepa specialist @ 0.5      cluster 34.579 +/- 0.20   family 17.996 +/- 1.22
+                                           margin  +0.220            +1.131
+```
+
+what changed: not the model — **who chooses it**. Both inference scripts used to ship one
+hard-coded configuration, the one that happened to be best when the weights were written.
+`src/select_best.py` turns that into a measurement: every candidate we have is scored out of
+fold, on both protocols, with this repository's scorer and folds, and the submission is the
+winner of that table. `src/predict.py` and the new `src/predict_bonus.py` call it before
+predicting and print the table. `--no-select` restores the fixed configuration.
+
+The gate is the one in [`06-architecture-of-record.md`](06-architecture-of-record.md) §3:
+at least as good on **both** protocols, better on one, by more than 0.05. Ties go to the
+incumbent, so seed noise never changes the submission. A candidate with an OOF matrix but no
+weights on disk is ranked and printed but can never be selected — it would name a submission
+we cannot produce.
+
+**Independent confirmation of tonight's lane.** The table recomputes every branch from its
+tracked matrices and reproduces the feature/multi-task lane's own numbers to the decimal:
+`pooled_mt` 35.18 / 15.39, `pooled_mt_motifs` 35.20 / 15.70, `feat_motifs` 34.78 / 16.77,
+`feat_junction` 34.27 / 17.33, `hepa_oof_feat` 35.00 / 16.12, M2 21.14 / 6.67, baseline
+34.36 / 16.87. Two scorers written by different hands agree, which is the check
+`src/check_oof.py` exists for.
+
+**What actually won, and why it is not a new model.** The only configuration that beats m0
+on both protocols with weights on disk is m0 with the hepa specialist's *ranking* mixed into
+the hepa column. The mix is done in rank space and the column is then mapped back onto its own
+sorted values, so it keeps m0's exact multiset of numbers: the amplitude `s = 0.20` was derived
+for is untouched, block 3 cannot move, and only the order — blocks 1, 2 and 4 — changes. On a
+40-row dry run: mtubes and tcell bit-identical to `--no-select`, hepa the same multiset with
+30 of 40 ranks changed. Weight 0.5 wins on a maximin rule over {0.25, 0.5, 0.75, 1.0}; all four
+beat the incumbent on both protocols and the spread between them is inside seed noise, so the
+choice among them is not worth defending — the choice *against the incumbent* is.
+
+**The expensive thing this makes visible.** `50/50 feat_motifs + pooled_mt_motifs` scores
+35.569 +/- 0.11 on cluster, the best runnable-looking total in the table, and
+`feat_junction` has the best family total of the non-m0 branches at 17.331 +/- 0.91. Neither
+can be submitted: no serialised weights. That is now a printed line in the table rather than
+something you have to know.
+
+verdict: **keep.** The submitted configuration is a measurement from here on. Quote the
+selected row with both protocols and the seed spread, never one number.
+
+---
+
 ## 2026-12-20 03:46 — Combination: `pooled_mt` + Tier-A motifs (`src/branch_hepa_coupled.py --mode pooled_mt --motifs`), all 3 protocols, 5 seeds
 
 ```
