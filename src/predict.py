@@ -35,6 +35,24 @@ branch set and `s` has to be re-derived from a real run of this script — see
 With no config file present exactly one branch runs, `lightgbm`, and the output
 is bit-for-bit what it was before branches existed.
 
+Which configuration ships
+-------------------------
+By default the script does **not** assume that the configuration its weights
+were written for is the best one we have. It calls `src/select_best.py`, which
+scores every candidate configuration out of fold on both CV protocols and
+returns the winner under the gate in `harness/ml/06-architecture-of-record.md`
+§3 — at least as good on both protocols, better on one. The table is printed
+before anything is predicted, so the choice is visible and auditable.
+
+Selection needs the labelled training table; it never touches the file being
+predicted, which has no labels and cannot be scored. If the training table or
+the out-of-fold matrices are absent — a jury running the repository with only
+the weights, say — selection is skipped with a warning and the configuration
+falls back to `artifacts/branches.json`, i.e. the pre-selection behaviour.
+
+    .venv/bin/python src/predict.py benchmark.csv submission_StayHard.csv
+    .venv/bin/python src/predict.py --no-select ...    # fixed configuration
+    .venv/bin/python src/predict.py --criterion sum ...
     .venv/bin/python src/predict.py --list-branches
     .venv/bin/python src/predict.py --self-test
 """
@@ -125,15 +143,42 @@ def load_meta(art_dir: str = ART_DIR) -> dict:
 
 
 def load_model(art_dir: str = ART_DIR):
+    """Load the boosters, one list per (cell, stage).
+
+    A seed ensemble ships as `{cell}_{stage}_s{seed}.txt` and is declared by
+    `"seeds"` in calibration.json; a single-seed model ships as
+    `{cell}_{stage}.txt` and declares none. Both are loaded here, so artifacts
+    written before the ensemble existed keep working unchanged.
+    """
     meta = load_meta(art_dir)
+    seeds = list(meta.get("seeds") or [])
     boosters = {}
     for c in meta["cells"]:
         for stage in ("reg_full", "clf", "reg_act"):
-            path = os.path.join(art_dir, f"{c}_{stage}.txt")
-            if not os.path.exists(path):
-                raise FileNotFoundError(f"missing booster {path}")
-            boosters[(c, stage)] = lgb.Booster(model_file=path)
+            if seeds:
+                paths = [os.path.join(art_dir, f"{c}_{stage}_s{s}.txt")
+                         for s in seeds]
+            else:
+                paths = [os.path.join(art_dir, f"{c}_{stage}.txt")]
+            for path in paths:
+                if not os.path.exists(path):
+                    raise FileNotFoundError(f"missing booster {path}")
+            boosters[(c, stage)] = [lgb.Booster(model_file=p) for p in paths]
     return meta, boosters
+
+
+def _mean_predict(models: list, X: pd.DataFrame) -> np.ndarray:
+    """Mean raw prediction over the seed ensemble.
+
+    Averaging the heads and then composing is *identical* to composing each
+    seed and then averaging, because `compose_log2` is affine in all three head
+    outputs. Doing it here keeps the ensemble to four lines and leaves the
+    composition, the constants and the calibration untouched.
+    """
+    acc = models[0].predict(X)
+    for m in models[1:]:
+        acc = acc + m.predict(X)
+    return acc / len(models)
 
 
 def compose_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
@@ -145,10 +190,10 @@ def compose_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
     cells = meta["cells"]
     reg_full, logit_p, y_act = {}, {}, {}
     for c in cells:
-        reg_full[c] = boosters[(c, "reg_full")].predict(X)
-        p = np.clip(boosters[(c, "clf")].predict(X), 1e-6, 1 - 1e-6)
+        reg_full[c] = _mean_predict(boosters[(c, "reg_full")], X)
+        p = np.clip(_mean_predict(boosters[(c, "clf")], X), 1e-6, 1 - 1e-6)
         logit_p[c] = np.log(p / (1 - p))
-        y_act[c] = boosters[(c, "reg_act")].predict(X)
+        y_act[c] = _mean_predict(boosters[(c, "reg_act")], X)
 
     lam = meta["lambda"]
     g = {c: y_act[c] + lam * logit_p[c] - meta["mean_g"][c] for c in cells}
@@ -380,14 +425,106 @@ def run_branches(sequences, specs: list[dict], cells) -> dict:
     return {c: sum(w * y[c] for w, y in outs) / total for c in cells}
 
 
-def run(in_path: str, out_path: str, art_dir: str = ART_DIR,
-        branch_config: str | None = None) -> pd.DataFrame:
-    src = read_input(in_path)
+# ------------------------------------------------------------- selection
 
+SELECTION_JSON = "artifacts/selection_main.json"
+
+
+def resolve_configuration(art_dir: str, branch_config: str | None,
+                          select: bool, criterion: str
+                          ) -> tuple[list[dict], dict, str]:
+    """Decide what to predict with: the measured winner, or the fixed config.
+
+    Returns `(specs, overlay, origin)`. `overlay` maps a cell type to a
+    secondary model whose *ranking* is mixed into that cell's column; it is
+    empty unless selection chose one.
+    """
     specs = load_specs(branch_config)
     for s in specs:
         if s["kind"] == "lightgbm":
             s.setdefault("art_dir", art_dir)
+    if not select:
+        return specs, {}, "fixed configuration (--no-select)"
+    cfg_path = branch_config or BRANCH_CONFIG
+    if os.path.exists(cfg_path):
+        print(f"\nNOTE: {cfg_path} exists, and selection replaces it. The "
+              f"candidate table\n      covers the LightGBM branch and the "
+              f"specialist overlay only, so a branch\n      configured there "
+              f"will NOT run. Use --no-select to honour the file instead.")
+    try:
+        from select_best import select as run_selection, to_json, PROTOCOLS
+        chosen, cands, why = run_selection("main", criterion)
+    except Exception as exc:                      # labels or matrices absent
+        print(f"\nWARNING: selection skipped ({type(exc).__name__}: {exc}).\n"
+              f"         Falling back to the fixed configuration; the "
+              f"submission is still valid,\n         but nothing verified that "
+              f"it is the best configuration we have.")
+        return specs, {}, "fixed configuration (selection unavailable)"
+    try:
+        os.makedirs(os.path.dirname(SELECTION_JSON) or ".", exist_ok=True)
+        with open(SELECTION_JSON, "w") as fh:
+            json.dump(to_json(cands, chosen, why, "main", criterion,
+                              PROTOCOLS), fh, indent=1)
+        print(f"\nselection table written to {SELECTION_JSON}")
+    except OSError as exc:
+        print(f"note: could not write {SELECTION_JSON}: {exc}")
+    recipe = chosen.recipe
+    specs = [{"name": "lgbm", "kind": "lightgbm", "weight": 1.0,
+              "required": True, "zscore": False,
+              "art_dir": recipe.get("artifacts", art_dir)}]
+    return specs, dict(recipe.get("overlay", {})), f"selected: {chosen.name}"
+
+
+def apply_overlay(y: dict, sequences, overlay: dict) -> dict:
+    """Mix a secondary model's ranking into one cell type's column.
+
+    Only the named column changes, and it keeps its own multiset of values, so
+    the shared calibration downstream sees the amplitude it was derived for.
+    The blend is done in rank space because blocks 1, 2 and 4 are rank-based.
+    """
+    if not overlay:
+        return y
+    from select_best import blend_column
+    out = dict(y)
+    for cell, spec in overlay.items():
+        if cell not in out:
+            raise ValueError(f"overlay names cell {cell!r}, which this model "
+                             f"does not predict ({sorted(out)})")
+        source = spec.get("source")
+        if source != "bonus_specialist":
+            raise ValueError(f"unknown overlay source {source!r}")
+        weight = float(spec.get("weight", 0.0))
+        if weight <= 0.0:
+            continue
+        import bonus
+        meta_b, boosters_b = bonus.load_bonus(spec.get("artifacts",
+                                                       "artifacts/bonus"))
+        tag = "infer_" + hashlib.sha256(
+            "".join(sequences).encode()).hexdigest()[:12]
+        Xb = build_features(list(sequences), use_structure=True, do_pf=True,
+                            cache_tag=tag)
+        missing = [f for f in meta_b["features"] if f not in Xb.columns]
+        if missing:
+            raise ValueError(f"the {cell} specialist was trained on "
+                             f"{len(missing)} features this run cannot build, "
+                             f"e.g. {missing[:5]}")
+        spec_log2 = bonus.predict_log2(Xb[meta_b["features"]], cell,
+                                       meta_b, boosters_b)
+        print(f"  overlay   {cell}: rank blend with the {cell} specialist, "
+              f"weight {weight:g} (the column keeps its own scale)")
+        out[cell] = blend_column(np.asarray(out[cell], dtype=float),
+                                 np.asarray(spec_log2, dtype=float), weight)
+    return out
+
+
+def run(in_path: str, out_path: str, art_dir: str = ART_DIR,
+        branch_config: str | None = None, select: bool = True,
+        criterion: str = "both") -> pd.DataFrame:
+    src = read_input(in_path)
+
+    specs, overlay, origin = resolve_configuration(
+        art_dir, branch_config, select, criterion)
+    print(f"\nConfiguration: {origin}")
 
     # Calibration constants are shared by every branch and live with the
     # LightGBM artifacts, which always ship.
@@ -398,6 +535,7 @@ def run(in_path: str, out_path: str, art_dir: str = ART_DIR,
                          f"{list(CELLS)}; refit before predicting")
 
     y = run_branches(src.sequence.tolist(), specs, cells)
+    y = apply_overlay(y, src.sequence.tolist(), overlay)
     y = calibrate(y, meta, cells)
 
     out = src[["guid", "sequence"]].copy()
@@ -435,7 +573,8 @@ def list_branches(art_dir: str = ART_DIR,
               f"{'READY' if ok else 'MISSING'}{why}")
 
 
-def self_test(art_dir: str = ART_DIR, branch_config: str | None = None) -> None:
+def self_test(art_dir: str = ART_DIR, branch_config: str | None = None,
+              select: bool = True, criterion: str = "both") -> None:
     """End-to-end run on sequences that are not in the training set."""
     rng = np.random.default_rng(0)
     rows = []
@@ -447,8 +586,9 @@ def self_test(art_dir: str = ART_DIR, branch_config: str | None = None) -> None:
         src = os.path.join(tmp, "in.csv")
         dst = os.path.join(tmp, "out.csv")
         pd.DataFrame(rows).to_csv(src, index=False)
-        out = run(src, dst, art_dir, branch_config)
-        again = run(src, os.path.join(tmp, "out2.csv"), art_dir, branch_config)
+        out = run(src, dst, art_dir, branch_config, select, criterion)
+        again = run(src, os.path.join(tmp, "out2.csv"), art_dir, branch_config,
+                    select, criterion)
         same = out.equals(again)
         with open(dst, "rb") as fh:
             b1 = fh.read()
@@ -472,16 +612,29 @@ def main() -> None:
                     help=f"branch config JSON (default {BRANCH_CONFIG})")
     ap.add_argument("--list-branches", action="store_true")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--no-select", dest="select", action="store_false",
+                    help="skip the out-of-fold selection and use the fixed "
+                         "configuration in artifacts/branches.json")
+    ap.add_argument("--criterion", default="both",
+                    choices=["both", "sum", "cluster", "family"],
+                    help="'both' (default) requires a win on both CV "
+                         "protocols; the rest are for inspection")
+    ap.add_argument("--select-only", action="store_true",
+                    help="print the candidate table and exit without predicting")
     a = ap.parse_args()
     if a.list_branches:
         list_branches(a.artifacts, a.branches)
         return
+    if a.select_only:
+        from select_best import select as run_selection
+        run_selection("main", a.criterion)
+        return
     if a.self_test:
-        self_test(a.artifacts, a.branches)
+        self_test(a.artifacts, a.branches, a.select, a.criterion)
         return
     if not a.input or not a.output:
         ap.error("give an input and an output path, or --self-test")
-    run(a.input, a.output, a.artifacts, a.branches)
+    run(a.input, a.output, a.artifacts, a.branches, a.select, a.criterion)
 
 
 if __name__ == "__main__":

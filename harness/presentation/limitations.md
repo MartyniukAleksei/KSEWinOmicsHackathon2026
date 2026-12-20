@@ -308,6 +308,33 @@ branch, is **AGPL-3.0**, and that propagates to a repository that ships it. We f
 at the start of the lane and did not resolve it; it is a reason the clean fallback is
 branch A alone.
 
+**A multi-task dilated CNN from scratch (M2) collapsed on hepatocytes and lost to length
+alone.** Measured 20.12 across five seeds with honest inner early stopping (`work/gpu/m2_cnn.py`,
+L4 GPU): **21.14 ± 0.53** on `cluster` (below length-only 29.75 and LightGBM 34.36 ± 0.18) and
+**6.67 ± 5.24** on `family`. On hepatocytes — the only cell type certified across all five
+family folds — active Spearman was **+0.031 ± 0.026** (`cluster`) and **+0.016 ± 0.058**
+(`family`, 5-seed ensemble −0.026). Blending M2 into LightGBM appeared to lift `family` total
+(17.34 → 20.74 at w=0.4), but this was a validation trap: certified hepatocyte ρ *fell*
+from +0.429 to +0.310, and the apparent gain came solely from length-tracking predictions
+masking the 3-active fold-0 degeneracy in mtubes/tcell. Rejected.
+
+**Honest early stopping revealed a 1.1–1.8 point leak and 3x wider family variance.**
+When LightGBM early stopping watched the held-out fold (`outer-es`), branch A read
+35.42 ± 0.11 (`cluster`) / 18.61 ± 0.46 (`family`) / 19.04 (`lofo`). Moving early stopping
+to an inner split of the training fold drops the honest baseline to **34.36 ± 0.18** /
+**16.87 ± 1.29** / **17.27 ± 1.25** — exposing ±1.3 seed noise on strict splits.
+
+**High-dimensional local window features diluted rather than helped at N = 1686.** Adding
+80 dinucleotide-background-normalized 20-nt sliding-window features (`src/features_local.py`)
+yielded a clean null across five seeds (`cluster` 34.41 ± 0.30 vs 34.36; `family` 16.72 ± 0.62
+vs 16.87, `hepa_rho` +0.414 vs +0.415). By contrast, 16 compact mechanism-backed Tier-A motif
+features (`(CCT){2,}`, `ACACTCC`, PCBP SELEX; `src/features_motifs.py`) added **+0.42** on
+`cluster` (34.78 ± 0.29) and lifted `family` B2 (+0.10), while cross-cell head coupling
+(`oof_feat` 35.00 ± 0.16; `pooled_mt` 35.18 ± 0.22) added up to **+0.82** on `cluster`
+(**36.26** combined 5-seed ensemble vs 35.25 base) and lifted 5-seed ensemble family
+`hepa_rho` from +0.429 to **+0.446** — though no tree coupling can rescue family fold 0's
+3-active mtubes/tcell split without new training data.
+
 **External MPRA pretraining (`GSE74277`, 42,494 clean 174-nt oligos) gave negative transfer.**
 Measured 20.12 (seed 42, `harness/ml/08-external-pretrain.md`). After stripping constant
 18-nt/20-nt synthetic primers, filtering cryptic DNA promoter and splicing false positives,
@@ -332,12 +359,6 @@ for unseen families. Cluster score **36.56 ± 0.05** and family score
 **27.26 ± 0.23** are from five fixed seeds and shared folds; train-proxy block 3
 remains zero. The 12-sequence synthetic inference self-test passed, but the
 benchmark labels are withheld. See `harness/ml/09-codex-final-ensemble-validation.md`.
-
-**M2 did not survive five-seed family validation.** The raw-sequence CNN scored
-**21.14 ± 0.53** cluster and **6.67 ± 5.24** family (seeds 42–46). Its family
-score varied from 2.37 to 15.86, and even 10% in the honest GBDT blend gave
-no reliable improvement. Only OOF predictions ship, no final inference weights.
-It is excluded from the submission.
 **The bonus numbers we quote were inflated until 02:00, and the corrected ones are lower.**
 `bonus.py` early-stopped LightGBM against the held-out fold, so the round count was chosen
 on the labels that fold then contributed to the out-of-fold matrix -- the same leak an
@@ -393,3 +414,24 @@ deliverable that was never cloned on a second operating system is not a tested d
 - Runtime and memory of the shipped pipeline, and whether inference needs a GPU
 - Which features turned out to carry the signal, and whether any has a mechanism
 - Anything that failed: wrong architectures, libraries that would not install, dead ends
+
+## Shipped vs measured, stated before anyone asks (20.12, 10:30)
+
+Three gaps between what we measured and what the frozen repository actually runs. All three
+are ours to state, not theirs to find. Detail and numbers: `harness/ml/09-shipped-vs-measured-audit.md`.
+
+1. **Our headline numbers are five-seed ensembles; the shipped main model is one seed.**
+   The experiment log scores everything against `Base 35.25 / 17.34`, which is a five-seed
+   ensemble, while `artifacts/final/calibration.json` says `"seed": 42` and ships nine
+   boosters. Single-seed means are `34.36 / 16.87`. Unless the seed ensemble lands before
+   the freeze, the number to quote for the submitted model is the single-seed one.
+2. **The CPU stack our own log recommends is not shipped.** `50/50 feat_motifs +
+   pooled_mt_motifs` is logged as "+0.86, keep and recommend for the final CPU stack", but
+   that gain is cluster-only — on the family protocol it is 17.11 against 17.34, i.e.
+   **−0.23** — and it is not executable at inference: no weights for either branch exist on
+   disk and the branch registry holds only `lightgbm` and `rnafm`.
+3. **The M2 complementarity is a measurement, not a model.** Blending the CNN into the
+   mtubes and tcell heads at w = 0.4 is worth +2.97 on the family protocol with no cluster
+   cost, which is the largest family-protocol gain we found. No checkpoint was ever
+   serialised, so it ships as a finding and a recommendation for whoever continues this,
+   not as part of the submission.
