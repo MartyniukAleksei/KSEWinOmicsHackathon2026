@@ -6,6 +6,46 @@ This repository holds the task description and the dataset for the KSE Winter Om
 the sequence's activity as an **IRES** (internal ribosome entry site), expressed **relative to a
 PV IRES reference variant**, at a scale usable for metagenomic screening.
 
+## Our solution — Team StayHard
+
+Everything below this section is the organizers' task description. This section is ours.
+
+**Architecture.** One model per cell type, each a three-stage LightGBM composition
+(regressor on all sequences, activity classifier, regressor on actives only) over 2,117
+features derived from the sequence alone: global and 5'/3'-local k-mer frequencies,
+mechanism-backed motifs, composition, and ViennaRNA partition-function structure
+descriptors. Three branches — the LightGBM composition, a ranking objective and a
+cross-cell Δlog2 model — are z-scored per column and averaged with fixed equal weights,
+then mapped from log2 to ratios through a shared calibration `s = 0.29`, derived as
+`rho · R_hi` for this exact ensemble. Cell types are a config value, never a hard-coded
+trio. Nothing taxonomic enters the model: `family`, `organism` and `cluster` exist only in
+training and are used for grouped cross-validation, never as inputs.
+
+**Validation.** Two grouped protocols, always both: `GroupKFold` on sequence-identity
+clusters, and a stricter family-level split with Picornaviridae held out as its own fold.
+Every number is a mean ± std over five fixed seeds. Early stopping watches an inner split
+of the training fold, not the held-out fold — the leaky variant read 1.1–1.8 points higher.
+Numbers, including what failed, are in
+[`harness/ml/02-experiment-log.md`](harness/ml/02-experiment-log.md); limitations and
+failure modes in
+[`harness/presentation/limitations.md`](harness/presentation/limitations.md).
+
+**Reproducing it.** Weights ship in `artifacts/`; nothing has to be retrained. Seed 42,
+fixed in `src/config.py`. The configuration is frozen — inference does not choose a model
+at run time, so this repository predicts the same thing here and on your machine.
+
+```bash
+conda env create -f environment.yml          # or see SOLUTION.md for uv
+python src/predict.py benchmark.csv submission_StayHard.csv
+python src/predict_bonus.py --cell hepa benchmark.csv bonus_StayHard.csv
+python src/predict.py --self-test            # synthetic rows, determinism check
+```
+
+[`SOLUTION.md`](SOLUTION.md) — the code, how to run each stage, and the three rules that
+are easy to break. [`BONUS.md`](BONUS.md) — the hepatocyte specialist.
+
+---
+
 ## Repository contents
 
 ```
