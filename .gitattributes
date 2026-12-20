@@ -1,0 +1,11 @@
+* text=auto
+
+# LightGBM boosters are text files that the parser reads byte-for-byte. A CRLF
+# checkout makes every one of them unloadable: "Model format error, expect a
+# tree here". Verified: an LF copy loads, a CRLF copy of the same model fails.
+# Any directory holding shipped boosters must be listed here.
+artifacts/final/*.txt -text
+artifacts/bonus/*.txt -text
+
+*.npy binary
+*.npz binary

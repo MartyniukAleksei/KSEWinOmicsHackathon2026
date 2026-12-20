@@ -180,8 +180,14 @@ replicate ceiling — we asked and did not get the number.
 **Our best reported number, 38.13, is not fully measured.** Re-scored independently with
 `src/check_oof.py` on 19.12 at 20:19, the matrix behind it (`artifacts/oof_best.npy`) gives
 **36.45 / 75** on the cluster protocol. The missing 1.68 is block 3, projected analytically
-in the experiment log rather than produced by the scorer, which reads it as 0.00. The
-honest headline is 36.45 cluster / 18.61 family-disjoint.
+in the experiment log. The scorer assigns it 0.00.
+
+For the same ensemble in a single run (seed 42), the [19 Dec 20:28 experiment
+log](../ml/02-experiment-log.md) reports **36.80 / 75 by cluster** and
+**16.65 / 75 by family**. These are internal scores. One run cannot establish
+variability across seeds. The **18.61 ± 0.46** family score above belongs to
+the separate five-seed branch A summary and should be read alongside its
+cluster score of **35.42 ± 0.11**.
 
 **Block 3 is effectively unscored by our three-cell models.** Every full-trio artifact we
 hold scores block 3 = 0.00, because the RMSE on actives never gets under the leaflet's
@@ -328,6 +334,54 @@ features (`(CCT){2,}`, `ACACTCC`, PCBP SELEX; `src/features_motifs.py`) added **
 (**36.26** combined 5-seed ensemble vs 35.25 base) and lifted 5-seed ensemble family
 `hepa_rho` from +0.429 to **+0.446** — though no tree coupling can rescue family fold 0's
 3-active mtubes/tcell split without new training data.
+
+**The bonus numbers we quote were inflated until 02:00, and the corrected ones are lower.**
+`bonus.py` early-stopped LightGBM against the held-out fold, so the round count was chosen
+on the labels that fold then contributed to the out-of-fold matrix -- the same leak an
+outside audit found in four other evaluators. Fixed by early-stopping on an inner 80/20
+split of each fold's training rows. Measured on the same seed and folds: cluster
+3.888 -> **3.590**, family 2.968 -> **2.989**. The leak bought almost nothing in block 1
+but moved rho from 0.525 to 0.559, and blocks 2 and 3 both read rho. Quote 3.59 / 2.99.
+The comparisons between configurations survive, because both arms carried the same bias.
+
+**The bonus task has a ceiling of 8.81 of 9, and it is the assay's, not ours.** Full marks
+on block 3 require `RMSE <= R_lo = 0.1247`, which the leaflet defines as the assay's own
+replicate error (15 % RSD over n=3). An oracle that knows the true biological mean exactly,
+run through the official formulas over 200 noise draws, scores block1 2.97, block2 2.85,
+block3 2.99 — **8.81 / 9**. The maximum attainable Spearman among actives is
+`sqrt(R_hi^2 - R_lo^2)/R_hi = 0.946`. Our hepa specialist sits at 0.540, about 57 % of what
+the measurement permits. Say this before anyone asks why the bonus number is not 9.
+
+**Three feature hypotheses were tested on the hepa specialist and all three returned zero.**
+367 positional and geometric descriptors (trinucleotides in five bins along the element,
+local folding in 80-nt windows, polypyrimidine tract geometry and its spacing to the
+nearest AUG): 3.838 against 3.836 on cluster CV. 121 descriptors from mining the
+base-pair-probability matrix the pipeline was already computing and discarding, plus
+**circular folding** — the topology the assay actually uses, which no published IRES model
+applies: 3.811. Both together: 3.838. Seed spread is ±0.07, so these are zeros rather than
+small gains. The honest reading is that 2117 features already exhaust what this
+representation holds on 895 actives, and that the published claim about bpp features being
+the largest single jump does not reproduce here.
+
+**The one real gain of the final night was a mispriced objective, not a model.** The
+per-fold mix search valued a unit of rho at 3.00 when the scoring pays 5.70 for it, because
+block 3 is a function of rho that the search ignored (`d(block3)/d(rho) = 2.70` at our rho).
+Fixing the price moved the bonus from 3.742 to 3.836 on cluster CV, replicated at +0.094,
++0.093 and +0.119 on three independent feature sets. On the family protocol it is flat
+(+0.033 and −0.009). Worth saying out loud: the night's measurable progress came from
+reading the scoring function more carefully, and three days of feature engineering came to
+nothing — that is the honest shape of this result.
+
+**The calibration is exhausted, and we can prove it.** Our RMSE among train actives is
+0.3789; a perfect affine calibration at the same rho would give 0.3784. The remaining
+headroom in calibration is 0.006 of a point. Any future work that is not about rho is
+wasted on this task.
+
+**`core.autocrlf=true` silently destroys the shipped weights on Windows.** LightGBM's text
+boosters arrive CRLF on a default Windows clone and the parser rejects them with
+`Model format error, expect a tree here`; inference was dead on arrival for any judge on
+Windows and invisible from macOS or Colab. Fixed with `.gitattributes`. A reproducibility
+deliverable that was never cloned on a second operating system is not a tested deliverable.
 
 ---
 
