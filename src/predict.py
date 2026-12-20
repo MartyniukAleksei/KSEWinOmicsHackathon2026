@@ -137,15 +137,42 @@ def load_meta(art_dir: str = ART_DIR) -> dict:
 
 
 def load_model(art_dir: str = ART_DIR):
+    """Load the boosters, one list per (cell, stage).
+
+    A seed ensemble ships as `{cell}_{stage}_s{seed}.txt` and is declared by
+    `"seeds"` in calibration.json; a single-seed model ships as
+    `{cell}_{stage}.txt` and declares none. Both are loaded here, so artifacts
+    written before the ensemble existed keep working unchanged.
+    """
     meta = load_meta(art_dir)
+    seeds = list(meta.get("seeds") or [])
     boosters = {}
     for c in meta["cells"]:
         for stage in ("reg_full", "clf", "reg_act"):
-            path = os.path.join(art_dir, f"{c}_{stage}.txt")
-            if not os.path.exists(path):
-                raise FileNotFoundError(f"missing booster {path}")
-            boosters[(c, stage)] = lgb.Booster(model_file=path)
+            if seeds:
+                paths = [os.path.join(art_dir, f"{c}_{stage}_s{s}.txt")
+                         for s in seeds]
+            else:
+                paths = [os.path.join(art_dir, f"{c}_{stage}.txt")]
+            for path in paths:
+                if not os.path.exists(path):
+                    raise FileNotFoundError(f"missing booster {path}")
+            boosters[(c, stage)] = [lgb.Booster(model_file=p) for p in paths]
     return meta, boosters
+
+
+def _mean_predict(models: list, X: pd.DataFrame) -> np.ndarray:
+    """Mean raw prediction over the seed ensemble.
+
+    Averaging the heads and then composing is *identical* to composing each
+    seed and then averaging, because `compose_log2` is affine in all three head
+    outputs. Doing it here keeps the ensemble to four lines and leaves the
+    composition, the constants and the calibration untouched.
+    """
+    acc = models[0].predict(X)
+    for m in models[1:]:
+        acc = acc + m.predict(X)
+    return acc / len(models)
 
 
 def compose_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
@@ -157,10 +184,10 @@ def compose_log2(X: pd.DataFrame, meta: dict, boosters: dict) -> dict:
     cells = meta["cells"]
     reg_full, logit_p, y_act = {}, {}, {}
     for c in cells:
-        reg_full[c] = boosters[(c, "reg_full")].predict(X)
-        p = np.clip(boosters[(c, "clf")].predict(X), 1e-6, 1 - 1e-6)
+        reg_full[c] = _mean_predict(boosters[(c, "reg_full")], X)
+        p = np.clip(_mean_predict(boosters[(c, "clf")], X), 1e-6, 1 - 1e-6)
         logit_p[c] = np.log(p / (1 - p))
-        y_act[c] = boosters[(c, "reg_act")].predict(X)
+        y_act[c] = _mean_predict(boosters[(c, "reg_act")], X)
 
     lam = meta["lambda"]
     g = {c: y_act[c] + lam * logit_p[c] - meta["mean_g"][c] for c in cells}
