@@ -302,6 +302,33 @@ branch, is **AGPL-3.0**, and that propagates to a repository that ships it. We f
 at the start of the lane and did not resolve it; it is a reason the clean fallback is
 branch A alone.
 
+**A multi-task dilated CNN from scratch (M2) collapsed on hepatocytes and lost to length
+alone.** Measured 20.12 across five seeds with honest inner early stopping (`work/gpu/m2_cnn.py`,
+L4 GPU): **21.14 ± 0.53** on `cluster` (below length-only 29.75 and LightGBM 34.36 ± 0.18) and
+**6.67 ± 5.24** on `family`. On hepatocytes — the only cell type certified across all five
+family folds — active Spearman was **+0.031 ± 0.026** (`cluster`) and **+0.016 ± 0.058**
+(`family`, 5-seed ensemble −0.026). Blending M2 into LightGBM appeared to lift `family` total
+(17.34 → 20.74 at w=0.4), but this was a validation trap: certified hepatocyte ρ *fell*
+from +0.429 to +0.310, and the apparent gain came solely from length-tracking predictions
+masking the 3-active fold-0 degeneracy in mtubes/tcell. Rejected.
+
+**Honest early stopping revealed a 1.1–1.8 point leak and 3x wider family variance.**
+When LightGBM early stopping watched the held-out fold (`outer-es`), branch A read
+35.42 ± 0.11 (`cluster`) / 18.61 ± 0.46 (`family`) / 19.04 (`lofo`). Moving early stopping
+to an inner split of the training fold drops the honest baseline to **34.36 ± 0.18** /
+**16.87 ± 1.29** / **17.27 ± 1.25** — exposing ±1.3 seed noise on strict splits.
+
+**High-dimensional local window features diluted rather than helped at N = 1686.** Adding
+80 dinucleotide-background-normalized 20-nt sliding-window features (`src/features_local.py`)
+yielded a clean null across five seeds (`cluster` 34.41 ± 0.30 vs 34.36; `family` 16.72 ± 0.62
+vs 16.87, `hepa_rho` +0.414 vs +0.415). By contrast, 16 compact mechanism-backed Tier-A motif
+features (`(CCT){2,}`, `ACACTCC`, PCBP SELEX; `src/features_motifs.py`) added **+0.42** on
+`cluster` (34.78 ± 0.29) and lifted `family` B2 (+0.10), while cross-cell head coupling
+(`oof_feat` 35.00 ± 0.16; `pooled_mt` 35.18 ± 0.22) added up to **+0.82** on `cluster`
+(**36.26** combined 5-seed ensemble vs 35.25 base) and lifted 5-seed ensemble family
+`hepa_rho` from +0.429 to **+0.446** — though no tree coupling can rescue family fold 0's
+3-active mtubes/tcell split without new training data.
+
 ---
 
 ## To add as we go

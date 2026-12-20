@@ -15,6 +15,186 @@ examples of.
 
 ---
 
+## 2026-12-20 03:46 — Combination: `pooled_mt` + Tier-A motifs (`src/branch_hepa_coupled.py --mode pooled_mt --motifs`), all 3 protocols, 5 seeds
+
+```
+cluster-CV:  B1 13.33  B2  5.51  B3  0.00  B4 16.36  total 35.20 +/- 0.40  (5 seeds, honest inner-ES)
+family-CV:   B1  4.05  B2  2.89  B3  0.00  B4  8.76  total 15.70 +/- 0.87  (5 seeds, honest inner-ES)
+lofo-CV:     B1  4.21  B2  2.93  B3  0.00  B4  9.12  total 16.26 +/- 0.79  (5 seeds, honest inner-ES)
+```
+OOFs: per-seed `artifacts/oof_pooled_mt_motifs_{cluster,family,lofo}_seed42..46.npy` and 5-seed
+ensembles `artifacts/oof_pooled_mt_motifs_{cluster,family,lofo}.npy` (plus 5-seed ensemble OOFs
+for `feat_motifs`, `hepa_oof_feat`, `pooled_mt`), all validated with `src/check_oof.py`.
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`, `lofo-CV 17.27 +/- 1.25`.
+
+what changed: combined the two cleanest winners from tonight's ablations — pooled multi-task
+LightGBM (`pooled_mt`) on top of the frozen 2117 base features plus the 16 Tier-A hepatocyte-axis
+motif features (`src/features_motifs.py`, total 2133 features, zero extra inference latency).
+
+Per-cell breakdown (5-seed mean):
+- `cluster`: mtubes B1 3.37 / rho +0.167±0.037, tcell B1 5.11 / rho **+0.333±0.031** (base +0.289), hepa B1 4.84 / rho +0.419±0.007. Highest single-model 5-seed cluster mean (**35.20**, **+0.84** over 34.36).
+- `family`: mtubes B1 0.23 / rho +0.075±0.019, tcell B1 1.03 / rho −0.225±0.072, hepa B1 2.79 / rho +0.406±0.018. Adding Tier-A motifs lifted `pooled_mt` on `family` by +0.31 total (15.39 → 15.70) and +0.28 on B2 (2.61 → **2.89**, above baseline 2.85).
+- `lofo`: mtubes B1 0.22 / rho +0.075±0.019, tcell B1 1.07 / rho −0.225±0.072, hepa B1 2.92 / rho +0.413±0.016 (B2 **2.93** vs base 2.91).
+
+5-seed ensemble blend summary (all honest inner-ES, 5 seeds averaged per branch):
+
+| Ensemble (5-seed mean per branch) | `cluster` total (B1/B2/B4) | `cluster hepa_rho` | `family` total (B1/B2/B4) | **`family hepa_rho`** |
+|---|---:|---:|---:|---:|
+| Base (`evaluate.py`) | 35.25 (13.18 / 5.68 / 16.38) | +0.467 | 17.34 (4.93 / 2.94 / 9.47) | +0.429 |
+| `feat_motifs` (+16 Tier-A) | 35.72 (13.41 / 5.91 / 16.40) | +0.472 | 17.23 (4.74 / 3.06 / 9.43) | +0.435 |
+| `hepa_oof_feat` | 35.95 (13.49 / 6.01 / 16.45) | +0.475 | 16.67 (4.25 / 2.99 / 9.42) | +0.437 |
+| `pooled_mt_motifs` | 36.08 (13.60 / 5.88 / 16.59) | +0.447 | 16.48 (4.40 / 3.11 / 8.96) | +0.440 |
+| **50/50 `feat_motifs + pooled_mt_motifs`** | **36.11** (13.58 / 5.97 / 16.56) | +0.469 | 17.11 (4.71 / **3.14** / 9.26) | **+0.449** |
+| **3-way `feat_motifs + hepa_oof_feat + pooled_mt_motifs`** | **36.20** (13.59 / **6.03** / 16.58) | +0.473 | 17.02 (4.56 / 3.10 / 9.35) | **+0.447** |
+| 50/50 `base + pooled_mt_motifs` (`lofo`) | — | — | `lofo` 17.66 (4.88 / **3.17** / 9.61) | **`lofo` +0.458** (vs +0.441) |
+
+verdict: **keep and recommend for the final CPU stack.** `50/50 feat_motifs + pooled_mt_motifs`
+(all CPU LightGBM, zero GPU/AGPL dependencies, only +16 fast sequence features) gains **+0.86** on
+5-seed `cluster` (35.25 → **36.11**, or **36.20** with `hepa_oof_feat`) while setting our highest
+strictly certified `family hepa_rho` (**+0.449** vs +0.429, +0.020) and `family B2` (**3.14** vs 2.94).
+
+---
+
+## 2026-12-20 03:21 — Priority 4: 3'-end high-res bins & backsplice-junction (`src/features_3p_junction.py`, +42 cols), both protocols, 5 seeds
+
+```
+cluster-CV:  B1 13.13  B2  5.18  B3  0.00  B4 15.96  total 34.27 +/- 0.20  (5 seeds, honest inner-ES)
+family-CV:   B1  5.10  B2  2.83  B3  0.00  B4  9.41  total 17.33 +/- 0.91  (5 seeds, honest inner-ES)
+```
+`src/branch_newfeat.py --junction`, OOFs in `artifacts/oof_feat_junction_{cluster,family}_seed42..46.npy`.
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`.
+
+what changed: new sequence-only module `src/features_3p_junction.py` (+42 columns, 0.88s on 1686
+seqs): five 20-nt bins over the last 100 nt (`pyr`, `gc`, `t`, `runCT`), last-50 contrasts &
+3'-proximal PPT/ATG/Kozak geometry, backsplice wrap-around window `s[-20:]+s[:20]` (including
+junction-spanning `runCT` gain), and 5'-to-3' antiparallel panhandle base-pairing scores.
+
+Per-cell breakdown (5-seed mean):
+- `cluster`: mtubes B1 3.23 / rho +0.139±0.015, tcell B1 5.01 / rho +0.264±0.020, hepa B1 4.89 / rho **+0.461±0.008** (highest and tightest cluster `hepa_rho`, base +0.453±0.014). 5-seed ensemble: 35.12 vs base 35.25.
+- `family`: mtubes B1 0.19 / rho +0.057±0.037, tcell B1 1.29 / rho −0.293±0.041, hepa B1 3.62 / rho +0.413±0.012. Highest standalone family total so far (**17.33 ± 0.91**, 5-seed ens **17.85** vs base 17.34; B1 +0.25, B4 +0.24), though within 1σ of the ±1.29 family noise and neutral on certified `hepa_rho`.
+
+verdict: **mixed (keep as optional family-diversity feature / blend component, not a standalone cluster win).** +0.46 family (+0.51 5-seed ens) and tightest cluster `hepa_rho` (+0.461), but −0.09 cluster total due to slightly lower mtubes/tcell B2.
+
+---
+
+## 2026-12-20 03:05 — Priority 3: local 20-nt dinucleotide-normalised window grid (`src/features_local.py`, +80 cols), both protocols, 5 seeds
+
+```
+cluster-CV:  B1 13.00  B2  5.47  B3  0.00  B4 15.94  total 34.41 +/- 0.30  (5 seeds, honest inner-ES)
+family-CV:   B1  4.59  B2  2.89  B3  0.00  B4  9.23  total 16.72 +/- 0.62  (5 seeds, honest inner-ES)
+```
+`src/branch_newfeat.py --local`, OOFs in `artifacts/oof_feat_local_{cluster,family}_seed42..46.npy`.
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`.
+
+what changed: audited and hardened `src/features_local.py` (fixed `searchsorted` CDF upper-bound
+edge case, short-seq guard, length-invariant regex density ratio, 5 dinucleotide-preserving Markov
+surrogates per sequence; +80 columns: 10 quantities × 20-nt/step-10 windows × raw aggregates +
+`log2(O/E)` against each sequence's own dinucleotide background).
+
+Per-cell breakdown (5-seed mean):
+- `cluster`: mtubes B1 3.12 / rho +0.164±0.038, tcell B1 5.04 / rho +0.293±0.026, hepa B1 4.85 / rho +0.455±0.018. 5-seed ensemble: 35.40 vs base 35.25 (+0.15).
+- `family`: mtubes B1 0.15 / rho +0.068±0.023, tcell B1 0.77 / rho −0.298±0.041, hepa B1 3.66 / rho +0.414±0.015 (base +0.415±0.016). 5-seed ensemble: 17.26 vs base 17.34.
+- Interpretation: clean null result on both protocols (+0.05 cluster, −0.15 family, zero lift on certified `hepa_rho`). Adding 80 local window columns on top of 2117 base features does not beat sampling dilution on 1686 rows.
+
+verdict: **drop.** Measured neutral/null across 5 seeds on both protocols; not worth +80 columns.
+
+---
+
+## 2026-12-20 02:49 — Priority 2: Tier-A motifs (`src/features_motifs.py`, +16 cols), both protocols, 5 seeds
+
+```
+cluster-CV:  B1 13.20  B2  5.61  B3  0.00  B4 15.97  total 34.78 +/- 0.29  (5 seeds, honest inner-ES)
+family-CV:   B1  4.70  B2  2.95  B3  0.00  B4  9.13  total 16.77 +/- 0.92  (5 seeds, honest inner-ES)
+```
+`src/branch_newfeat.py --motifs`, OOFs in `artifacts/oof_feat_motifs_{cluster,family}_seed42..46.npy`.
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`.
+
+what changed: audited and hardened `src/features_motifs.py` (+16 columns: `(CCT){2,}`, `(CCT){3,}`,
+`CCT` tandem-unit ladder stats, `ACACTCC` miR-122 globally & in first 60 nt, and PCBP SELEX
+`C{3,}N{1,10}C{3,}N{1,10}C{3,}`; zero inference latency, sequence-only), evaluated with honest
+inner-ES LightGBM on top of the frozen 2117 base features.
+
+Per-cell breakdown (5-seed mean):
+- `cluster`: mtubes B1 3.24 / rho +0.172±0.025 (base 3.15 / +0.156), tcell B1 5.03 / rho +0.308±0.024 (base 5.00 / +0.289), hepa B1 4.93 / rho +0.455±0.013 (base 4.87 / +0.453). 5-seed ensemble: **35.72** vs base 35.25 (**+0.47**).
+- `family`: mtubes B1 0.13 / rho +0.072±0.020, tcell B1 0.92 / rho −0.286±0.059, hepa B1 3.64 / rho **+0.420±0.013** (base +0.415±0.016). Block 2 improved on both protocols (+0.22 cluster, +0.10 family). 5-seed ensemble: 17.23 vs base 17.34.
+
+verdict: **keep.** Clean **+0.42** cluster-CV (+0.47 5-seed ens), +0.10 family B2 and slightly higher certified `hepa_rho` (+0.420 vs +0.415), zero cost, 16 compact columns.
+
+---
+
+## 2026-12-20 02:33 — Priority 1B: pooled multi-task LightGBM (`pooled_mt`), both protocols, 5 seeds
+
+```
+cluster-CV:  B1 13.28  B2  5.55  B3  0.00  B4 16.36  total 35.18 +/- 0.22  (5 seeds, honest inner-ES)
+family-CV:   B1  4.10  B2  2.61  B3  0.00  B4  8.68  total 15.39 +/- 1.09  (5 seeds, honest inner-ES)
+```
+`src/branch_hepa_coupled.py --mode pooled_mt`, OOFs in `artifacts/oof_pooled_mt_{cluster,family}_seed42..46.npy`.
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`.
+
+what changed: single multi-task LightGBM (`num_leaves=63`, `min_data_in_leaf=30`) trained on
+the stacked long table `(X, cell_onehot)` across all `CELLS` (symmetric, cell-type parameterized),
+with sequence-level inner 80/20 early stopping so all cells of a sequence stay together.
+
+Per-cell breakdown (5-seed mean):
+- `cluster`: mtubes B1 3.31 / rho +0.177±0.014, tcell B1 5.07 / rho +0.323±0.014 (base +0.289), hepa B1 4.90 / rho +0.424±0.009 (base +0.453). Biggest single gain is **B4 +0.41** (15.95 → **16.36**).
+- `family`: mtubes B1 0.13 / rho +0.022±0.024, tcell B1 0.87 / rho −0.291±0.031, hepa B1 3.11 / rho +0.409±0.008.
+- 5-seed ensemble & blend with `oof_feat`:
+  - `cluster` 5-seed ens: base `35.25` → `oof_feat` `35.95` → `pooled_mt` **`36.09`** → **50/50 `oof_feat + pooled_mt` = `36.26`** (**+1.01** over base 5-seed ens; B1 13.62, B2 6.03, B4 16.61, `hepa_rho +0.471`).
+  - `family` 5-seed ens: base `17.34` (`hepa_rho +0.429`) → `pooled_mt` `16.06` (`hepa_rho +0.440`) → 50/50 `oof_feat + pooled_mt` `16.52` (**`hepa_rho +0.446`**, +0.017 on the only strictly certified axis; 3-way avg `16.87`, `hepa_rho +0.444`).
+
+verdict: **keep `pooled_mt` (especially blended 50/50 with `oof_feat` or base).** Strongest cluster-CV gain so far (**+0.82** single-seed mean, **+1.01** ensemble with `oof_feat`), and lifts 5-seed ensemble `hepa_rho` under `family` from `+0.429` to **`+0.446`**; standalone family total dips −1.48 due to weaker fold-0 B1/B4.
+
+---
+
+## 2026-12-20 02:08 — Priority 1A: hepatocyte-coupled heads (`oof_feat`), both protocols, 5 seeds
+
+```
+cluster-CV:  B1 13.27  B2  5.70  B3  0.00  B4 16.03  total 35.00 +/- 0.16  (5 seeds, honest inner-ES)
+family-CV:   B1  4.16  B2  2.92  B3  0.00  B4  9.04  total 16.12 +/- 0.83  (5 seeds, honest inner-ES)
+```
+`src/branch_hepa_coupled.py --mode oof_feat`, OOFs in `artifacts/oof_hepa_oof_feat_{cluster,family}_seed42..46.npy`.
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`.
+
+what changed: inside each outer fold, fit an inner 5-fold CV of the anchor (`hepa`) head on the
+outer training rows to produce leak-free `oof_pred_hepa`, and pass it as 1 extra feature to the
+non-anchor (`mtubes`, `tcell`) heads (using the outer `hepa` model's predictions on the validation
+fold). Anchor `hepa` head itself is unchanged.
+
+Per-cell breakdown (5-seed mean):
+- `cluster`: mtubes B1 3.25 / rho +0.183±0.037 (base 3.15 / +0.156), tcell B1 5.13 / rho +0.308±0.017 (base 5.00 / +0.289), hepa B1 4.89 / rho +0.459±0.006 (base 4.87 / +0.453). 5-seed ensemble: **35.95** vs base 35.25 (**+0.70**, B2 5.68 → 6.01).
+- `family`: mtubes B1 0.22 / rho +0.065±0.019 (base 0.12 / +0.060), tcell B1 0.42 / rho −0.237±0.049 (base 1.00 / −0.273), hepa B1 3.52 / rho +0.422±0.010 (base 3.73 / +0.415). 5-seed ensemble: 16.67 vs base 17.34.
+- Interpretation: on `cluster`, coupling via `oof_pred_hepa` gives a genuine **+0.64 (>3.5σ)** boost across all blocks (biggest gain in B2: +0.31). On `family`, because fold 0 still has only 3 non-Picorna training actives for `tcell`/`mtubes` while `hepa` is negatively correlated with them across families, LightGBM slightly lowers `tcell` B1 (1.00 → 0.42) while nudging B2 up (+0.07) — net −0.75 is within the ±1.29 family seed noise.
+
+verdict: **keep as a strong cluster-CV gain (+0.64, 5 seeds), neutral/within-1σ on family-CV.** Testing `pooled_mt` next to see if shared multi-task trees also lift `family`.
+
+---
+
+## 2026-12-20 01:20 — M2, multi-task dilated CNN over raw sequence, both protocols, 5 seeds
+
+```
+cluster-CV:  B1  9.03  B2  2.31  B3  0.00  B4  9.79  total 21.14 +/- 0.53  (5 seeds, honest inner-ES)
+family-CV:   B1  2.06  B2  1.45  B3  0.00  B4  3.15  total  6.67 +/- 5.24  (5 seeds, honest inner-ES)
+```
+Merged from `origin/m2-results` (`artifacts/oof_m2_{cluster,family}_seed42..46.npy`, 10 files, all finite).
+Baseline (honest inner-ES, 5 seeds): `cluster-CV 34.36 +/- 0.18`, `family-CV 16.87 +/- 1.29`.
+
+what changed: `work/gpu/m2_cnn.py` (5-layer dilated Conv1d width 128, masked mean+max+loglen pooling,
+shared `mu` + zero-sum `delta_c` head, AdamW + OneCycleLR, 60 epochs, inner 85/15 early stopping,
+L4 GPU in Colab).
+
+Per-cell breakdown (5-seed mean, and 5-seed ensemble):
+- `cluster`: mtubes B1 3.02 / rho +0.131±0.043, tcell B1 4.63 / rho +0.223±0.033, **hepa B1 1.38 / rho +0.031±0.026** (vs baseline hepa B1 4.87 / rho +0.453±0.014). 5-seed ensemble: 23.25 (base ens: 35.25).
+- `family`: mtubes B1 0.84 / rho +0.111±0.105, tcell B1 0.85 / rho +0.074±0.075, **hepa B1 0.37 / rho +0.016±0.058** (5-seed ensemble hepa rho = **−0.026**; per-fold +0.017, −0.027, −0.116, +0.089, +0.060 — pure noise, vs baseline hepa rho +0.415±0.016).
+- Root cause: M2 collapsed on hepatocytes (`pred_std` 0.266 cluster / 0.099 family vs 2.24 / 2.44 on mtubes/tcell) and mostly tracked sequence length (`rho_with_len` +0.46/+0.53/−0.28).
+
+Blend trap check (z-matched onto honest baseline 5-seed mean):
+- `cluster`: w=0.0 -> 35.25, w=0.1 -> 35.21, w=0.2 -> 35.03, w=0.4 -> 34.14 (hurts everywhere; hepa rho 0.467 -> 0.370).
+- `family`: w=0.0 -> 17.34, w=0.2 -> 19.54, w=0.4 -> 20.74 — **artifact, do NOT trust**: `hepa_rho` (the ONLY certified family metric) *collapses* from +0.429 to +0.310. The apparent gain comes solely from replacing the degenerate 3-active fold-0 mtubes/tcell predictions with length-tracking CNN outputs.
+
+verdict: **reject M2 standalone and do not blend.** Worse than length-only (29.75 cluster) and zero signal on the only strictly certified axis (hepatocytes).
+
+---
+
 ## 2026-12-20 00:30 — M4, RNA-FM fine-tuned end to end, both protocols, ONE seed
 
 ```
