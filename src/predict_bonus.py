@@ -67,7 +67,7 @@ def resolve_model(cell: str, select: bool, criterion: str,
     if force:
         return force, f"forced by --model {force}"
     if not select:
-        return "specialist", "default (--no-select): the specialist"
+        return "specialist", "frozen default: the specialist"
     try:
         from select_best import select as run_selection, to_json, PROTOCOLS
         chosen, cands, why = run_selection("bonus", criterion, cell)
@@ -166,7 +166,7 @@ def validate_output(out: pd.DataFrame, src: pd.DataFrame, cols) -> None:
 # --------------------------------------------------------------------- run
 
 def run(in_path: str, out_path: str, cell: str = BONUS_CELL,
-        select: bool = True, criterion: str = "both",
+        select: bool = False, criterion: str = "both",
         force: str | None = None, template: bool = True) -> pd.DataFrame:
     src = read_input(in_path)
     model, origin = resolve_model(cell, select, criterion, force)
@@ -208,7 +208,7 @@ def run(in_path: str, out_path: str, cell: str = BONUS_CELL,
     return out
 
 
-def self_test(cell: str = BONUS_CELL, select: bool = True) -> None:
+def self_test(cell: str = BONUS_CELL, select: bool = False) -> None:
     """End-to-end on sequences that exist nowhere in the training set."""
     rng = np.random.default_rng(0)
     rows = [{"guid": f"synthetic-{i:03d}",
@@ -239,8 +239,14 @@ def main() -> None:
     ap.add_argument("output", nargs="?", help="where to write predictions")
     ap.add_argument("--cell", default=BONUS_CELL,
                     help="the cell type the organisers named")
+    ap.add_argument("--select", dest="select", action="store_true",
+                    help="compare the specialist against the main model's "
+                         "column out of fold and use the winner; OFF by "
+                         "default, so the bonus ships the specialist both "
+                         "here and on a machine without the training table")
     ap.add_argument("--no-select", dest="select", action="store_false",
-                    help="skip the comparison and use the specialist")
+                    help="the default; kept so older commands keep working")
+    ap.set_defaults(select=False)
     ap.add_argument("--criterion", default="both",
                     choices=["both", "sum", "cluster", "family"])
     ap.add_argument("--model", default=None, choices=["specialist", "main"],

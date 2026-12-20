@@ -35,24 +35,30 @@ branch set and `s` has to be re-derived from a real run of this script — see
 With no config file present exactly one branch runs, `lightgbm`, and the output
 is bit-for-bit what it was before branches existed.
 
-Which configuration ships
--------------------------
-By default the script does **not** assume that the configuration its weights
-were written for is the best one we have. It calls `src/select_best.py`, which
-scores every candidate configuration out of fold on both CV protocols and
-returns the winner under the gate in `harness/ml/06-architecture-of-record.md`
-§3 — at least as good on both protocols, better on one. The table is printed
-before anything is predicted, so the choice is visible and auditable.
+Which configuration ships — FROZEN 20.12.2026
+---------------------------------------------
+The configuration is **fixed**: whatever `artifacts/branches.json` declares,
+which is the ensemble `lgbm + rank + delta`. Run-time selection exists
+(`src/select_best.py`, flag `--select`) but is OFF by default, deliberately:
 
-Selection needs the labelled training table; it never touches the file being
-predicted, which has no labels and cannot be scored. If the training table or
-the out-of-fold matrices are absent — a jury running the repository with only
-the weights, say — selection is skipped with a warning and the configuration
-falls back to `artifacts/branches.json`, i.e. the pre-selection behaviour.
+  * `artifacts/final/calibration.json` carries `s = 0.29`, derived for this
+    ensemble and for no other — see its own `s_note`. Selection can return a
+    different branch set, and `s` would then be the wrong scale for it. Block 3
+    is the only block that reads absolute values, so the pairing of weights and
+    `s` has to hold.
+  * Selection reads the labelled training table. Present on our machine, it may
+    be absent on someone else's, so the same command would produce a different
+    model in the two places. A submission has to be reproducible by whoever
+    runs this repository.
+
+So the configuration is the same here and on a jury's machine, and it is the
+one the shipped calibration was derived for. `--select` prints the candidate
+table and honours the winner; it is for inspection and for the next time the
+branch set changes, not for producing the submission.
 
     .venv/bin/python src/predict.py benchmark.csv submission_StayHard.csv
-    .venv/bin/python src/predict.py --no-select ...    # fixed configuration
-    .venv/bin/python src/predict.py --criterion sum ...
+    .venv/bin/python src/predict.py --select ...       # measured winner instead
+    .venv/bin/python src/predict.py --select-only      # just the table
     .venv/bin/python src/predict.py --list-branches
     .venv/bin/python src/predict.py --self-test
 """
@@ -444,7 +450,7 @@ def resolve_configuration(art_dir: str, branch_config: str | None,
         if s["kind"] == "lightgbm":
             s.setdefault("art_dir", art_dir)
     if not select:
-        return specs, {}, "fixed configuration (--no-select)"
+        return specs, {}, "fixed configuration (frozen; --select to choose by score)"
     cfg_path = branch_config or BRANCH_CONFIG
     if os.path.exists(cfg_path):
         print(f"\nNOTE: {cfg_path} exists, and selection replaces it. The "
@@ -518,7 +524,7 @@ def apply_overlay(y: dict, sequences, overlay: dict) -> dict:
 
 
 def run(in_path: str, out_path: str, art_dir: str = ART_DIR,
-        branch_config: str | None = None, select: bool = True,
+        branch_config: str | None = None, select: bool = False,
         criterion: str = "both") -> pd.DataFrame:
     src = read_input(in_path)
 
@@ -574,7 +580,7 @@ def list_branches(art_dir: str = ART_DIR,
 
 
 def self_test(art_dir: str = ART_DIR, branch_config: str | None = None,
-              select: bool = True, criterion: str = "both") -> None:
+              select: bool = False, criterion: str = "both") -> None:
     """End-to-end run on sequences that are not in the training set."""
     rng = np.random.default_rng(0)
     rows = []
@@ -612,9 +618,13 @@ def main() -> None:
                     help=f"branch config JSON (default {BRANCH_CONFIG})")
     ap.add_argument("--list-branches", action="store_true")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--select", dest="select", action="store_true",
+                    help="choose the configuration by out-of-fold score "
+                         "instead of the frozen artifacts/branches.json; see "
+                         "the module docstring for why this is not the default")
     ap.add_argument("--no-select", dest="select", action="store_false",
-                    help="skip the out-of-fold selection and use the fixed "
-                         "configuration in artifacts/branches.json")
+                    help="the default; kept so older commands keep working")
+    ap.set_defaults(select=False)
     ap.add_argument("--criterion", default="both",
                     choices=["both", "sum", "cluster", "family"],
                     help="'both' (default) requires a win on both CV "

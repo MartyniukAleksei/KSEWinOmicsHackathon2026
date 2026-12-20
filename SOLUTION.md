@@ -168,7 +168,20 @@ OOF-матриць немає (журі з самими вагами), вибі�
 `src/bonus.py`, ваги в `artifacts/bonus/`, сабміт через
 `python src/bonus.py predict --cell hepa --template benchmark.csv out.csv`.
 
-## Чого ще немає
+## Стан на здачу, 20.12.2026
 
-Нейромережеві гілки, передтреновані RNA-енкодери, передтренування на GSE74277, стекінг,
-**скрипт інференсу з деліверабла 2** і сам submission.
+Конфігурація **заморожена**: `predict.py` і `predict_bonus.py` більше не обирають модель
+на льоту. Шиється те, що в `artifacts/branches.json` — `lgbm + rank + delta`, саме той
+склад, під який виведене `s = 0.29` у `artifacts/final/calibration.json`. Вибір по OOF
+лишився під прапорцем `--select` і до сабміту не причетний: він читає тренувальну
+таблицю, тож на чужій машині дав би іншу модель.
+
+Сабміт:
+
+```bash
+.venv/bin/python src/predict.py benchmark.csv submission_StayHard.csv
+.venv/bin/python src/predict_bonus.py --cell hepa benchmark.csv bonus_StayHard.csv
+```
+
+Чого немає: нейромережеві гілки й передтреновані RNA-енкодери у складі, що здається
+(виміряні, відхилені — див. `harness/presentation/limitations.md`), і стекінг.

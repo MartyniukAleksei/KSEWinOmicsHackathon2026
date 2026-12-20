@@ -136,6 +136,20 @@ nav{gap:clamp(12px,1.6vw,32px)}nav button{font-size:14px}header strong{font-size
 .evidence tr>:first-child{text-align:left;padding-left:0}
 .evidence tr:last-child td{font-weight:600;border-bottom:0}
 .s4 .evidence{margin:.6cqw 0 1.48cqw}
+.s4.validation-slide .copy{left:8%;width:84%;top:9%;height:82%;display:block}
+.s4.validation-slide h1{font-size:4.8cqw;margin:0 0 1.2cqw}
+.validation-slide .validation-lead{font-size:1.8cqw;color:#444;margin:0 0 2cqw;max-width:78cqw}
+.validation-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.4cqw;margin:1.6cqw 0}
+.validation-card{border-top:.22cqw solid #191919;padding:1.1cqw 1.2cqw 1.25cqw;background:#f1f1ef}
+.validation-card.family{background:#171717;color:#fff}
+.validation-card .v-head{font-size:1.55cqw;line-height:1.2;margin-bottom:1.5cqw}
+.validation-card .v-model{font-size:1.45cqw;opacity:.75}
+.validation-card .v-score{font-size:4.15cqw;line-height:1.05;letter-spacing:-.065em;font-weight:750;margin:.25cqw 0}
+.validation-card .v-ensemble{font-size:1.35cqw;opacity:.75}
+.validation-card .v-delta{font-size:1.57cqw;margin-top:1.1cqw;line-height:1.25}
+.validation-slide .validation-foot{font-size:1.45cqw;color:#555;line-height:1.25;margin-top:1.1cqw}
+.reading .validation-grid{gap:16px;margin:20px 0}.reading .validation-card{padding:18px}.reading .validation-card :is(.v-head,.v-model,.v-ensemble,.v-delta){font-size:16px}.reading .validation-card .v-score{font-size:38px}.reading .validation-foot{font-size:15px}
+@media(max-width:600px){.reading .validation-grid{grid-template-columns:1fr}}
 .s6 .evidence{font-size:2cqw}
 .s6 td{padding:1.2cqw 0 1.2cqw 1cqw}
 .s6 td:first-child{padding-left:0}
@@ -149,6 +163,39 @@ nav{gap:clamp(12px,1.6vw,32px)}nav button{font-size:14px}header strong{font-size
 .duo{display:flex;gap:5.1cqw}.duo b{display:block;font-size:5.11cqw;letter-spacing:-.074em;line-height:1.08}.duo small{color:#444;font-size:1.55cqw}
 .s7 .evidence{margin-top:0}.s7 .duo{justify-content:center;gap:7.2cqw}
 .s7 .duo b{font-size:3.22cqw;line-height:1.3}
+.score-slide .copy,.attempt-slide .copy,.bonus-slide .copy,.closing-slide .copy{left:8%;width:84%;top:8%;height:83%;display:block;text-align:left}
+.score-slide h1,.attempt-slide h1,.bonus-slide h1,.closing-slide h1{font-size:4.65cqw;margin:0 0 1.3cqw;line-height:1.05}
+.score-lead,.attempt-lead,.bonus-lead,.closing-lead{font-size:1.7cqw!important;line-height:1.25;margin:0 0 1.5cqw!important;max-width:none!important;width:auto!important;color:#444}
+.score-grid,.bonus-grid{display:grid;grid-template-columns:1fr 1fr;gap:2cqw;margin-bottom:1.45cqw}
+.score-card,.bonus-card{background:#efefec;border-top:.2cqw solid #141414;padding:1.3cqw 1.6cqw;display:flex;flex-direction:column;min-height:11.4cqw}
+.score-card.family,.bonus-card:last-child{background:#161616;color:#fff}
+.score-card span,.bonus-card span{font-size:1.42cqw}.score-card strong,.bonus-card strong{font-size:3.75cqw;letter-spacing:-.065em;line-height:1.15;margin:.5cqw 0}.score-card small,.bonus-card small{font-size:1.15cqw;line-height:1.25;opacity:.75}
+.score-detail table{width:100%;border-collapse:collapse;table-layout:fixed}
+.score-detail :is(th,td){padding:.31cqw .5cqw;border-bottom:1px solid #bbb;font-size:1.32cqw;text-align:right;line-height:1.15}
+.score-detail :is(th,td):first-child{text-align:left;width:45%}
+.score-detail th{font-weight:500;color:#555}
+.score-foot,.attempt-foot,.bonus-foot{font-size:1.22cqw!important;line-height:1.22;margin-top:1cqw!important;color:#555;max-width:none!important;width:auto!important}
+.attempt-slide .scene{display:none}
+.attempt-slide .copy{left:5.5%;width:89%;top:6%;height:86%}
+.attempt-slide h1{margin-bottom:1.6cqw}
+.attempt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25cqw}
+.attempt-card{background:#efefec;color:#141414;border-top:.22cqw solid currentColor;padding:1.3cqw 1.4cqw;display:flex;flex-direction:column;gap:.82cqw}
+.attempt-card:nth-child(2),.attempt-card:nth-child(4){background:#171717;color:#fff}
+.attempt-card :is(h2,h3,p){color:inherit}
+.attempt-card h2,.attempt-card h3{font-size:2.02cqw;line-height:1.1;letter-spacing:-.035em;margin:0}
+.attempt-card p{font-size:1.57cqw!important;line-height:1.22;margin:0!important;max-width:none!important;width:auto!important}
+.attempt-card .attempt-result{padding-top:.78cqw;border-top:1px solid #888}
+.attempt-card:last-child{background:#fff;border:2px solid #171717}
+#digest .attempt-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px}
+#digest .attempt-card h3{font-size:21px;margin:0}
+#digest .attempt-card p{font-size:17px!important}
+#digest .attempt-card{gap:12px}
+#digest .attempt-result{padding-top:10px}
+.bonus-card{min-height:10.7cqw}.bonus-card strong{font-size:5cqw}
+.bonus-flow{display:flex;align-items:center;gap:1cqw;margin:2.2cqw 0 1.1cqw}.bonus-flow span{font-size:1.28cqw;border-top:2px solid #222;padding-top:.7cqw;flex:1}.bonus-flow span:not(:last-child):after{content:'→';float:right;margin-right:-.8cqw}
+.closing-list{margin-top:2cqw}.closing-row{display:grid;grid-template-columns:4cqw 23cqw 1fr;gap:1cqw;align-items:start;padding:1.45cqw 0;border-top:1px solid #bbb}.closing-row span{font-size:1.6cqw;color:#777}.closing-row strong{font-size:1.95cqw;line-height:1.1}.closing-row p{font-size:1.53cqw!important;line-height:1.27;margin:0!important;width:auto!important;max-width:none!important;text-wrap:initial!important}
+.reading .score-grid,.reading .bonus-grid{gap:16px}.reading :is(.score-card,.bonus-card){padding:16px}.reading :is(.score-card,.bonus-card) span,.reading :is(.score-card,.bonus-card) small{font-size:15px}.reading :is(.score-card,.bonus-card) strong{font-size:40px}.reading .score-detail :is(th,td){font-size:14px;padding:8px}.reading :is(.score-foot,.attempt-foot,.bonus-foot){font-size:15px!important}.reading .attempt-grid{gap:12px}.reading .attempt-card{padding:16px;min-height:165px}.reading .attempt-card .attempt-id{font-size:12px}.reading .attempt-card h2{font-size:19px}.reading .attempt-card p{font-size:15px!important}.reading .bonus-flow{gap:10px}.reading .bonus-flow span{font-size:13px}.reading .closing-row{grid-template-columns:30px 150px 1fr;gap:10px}.reading .closing-row span,.reading .closing-row strong,.reading .closing-row p{font-size:16px!important}
+@media(max-width:600px){.reading .score-grid,.reading .bonus-grid{grid-template-columns:1fr}.reading .attempt-grid{grid-template-columns:1fr}.reading .attempt-card,.reading .attempt-card:nth-child(n+4){grid-column:span 1}.reading .closing-row{grid-template-columns:28px 1fr}.reading .closing-row p{grid-column:2}}
 .play .evidence{animation:in .55s .2s both}
 #digest{width:min(840px,94vw);margin:0 auto 9vh;background:#fff;padding:0 clamp(18px,5vw,75px);line-height:1.5}
 body.reading{display:block}
@@ -185,6 +232,77 @@ body.reading main{width:min(840px,94vw);margin:auto}
 .s5 .scene:first-child{mask-image:linear-gradient(90deg,transparent 67%,#000 77%)}
 .s5.play .plan-title{animation:in .56s .18s both}
 @media(prefers-reduced-motion:reduce){.s5.play .plan-title{animation:none}}
+
+/* Slide 03: the shipped inference graph, using the deck's monochrome type and rules. */
+.s2 .copy{display:flex;flex-direction:column;justify-content:flex-start;left:7.7%;width:84.6%;top:7.8%;height:83%}
+.s2 h1{width:100%;font-size:4.65cqw;margin:0 0 .75cqw}
+.s2 .scene{opacity:.12}
+.arch{display:flex;flex-direction:column;gap:.75cqw;width:100%;font-variant-numeric:tabular-nums}
+.arch-lead{font-size:1.3cqw;letter-spacing:.035em;color:#606060;margin-bottom:.2cqw}
+.arch-top{display:grid;grid-template-columns:20cqw 3cqw 1fr;align-items:stretch;gap:.75cqw}
+.arch-box,.arch-branch,.arch-mix,.arch-output{border:1px solid #a9a9a9;background:#fff;padding:1.05cqw 1.25cqw;min-width:0}
+.arch-box{min-height:7.7cqw}
+.arch-id{display:block;font-size:1.07cqw;letter-spacing:.11em;color:#696969;text-transform:uppercase;margin-bottom:.55cqw}
+.arch-box strong,.arch-branch strong,.arch-mix strong,.arch-output strong{display:block;font-size:2cqw;letter-spacing:-.045em;line-height:1.05}
+.arch-box p,.arch-branch p,.arch-mix p,.arch-output p{font-size:1.3cqw;line-height:1.22;letter-spacing:-.018em;margin-top:.55cqw;color:#4c4c4c}
+.arch-box.arch-features{display:grid;grid-template-columns:1fr 15.5cqw;gap:1.4cqw}
+.arch-features .arch-sar{border-left:1px solid #c9c9c9;padding-left:1.4cqw}
+.arch-features .arch-sar strong{font-size:1.72cqw}
+.arch-arrow{display:grid;place-items:center;color:#333;font-size:2.65cqw;font-weight:300}
+.arch-fork-label{text-align:center;font-size:1.14cqw;letter-spacing:.12em;color:#555;text-transform:uppercase;margin:.05cqw 0}
+.arch-branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2cqw}
+.arch-branch{min-height:11.3cqw;border-color:#353535;position:relative}
+.arch-branch:before{content:'';position:absolute;top:-.82cqw;left:50%;width:1px;height:.82cqw;background:#777}
+.arch-branch strong{font-size:2.12cqw}
+.arch-branch p{font-size:1.33cqw}
+.arch-branch .arch-mini{font-size:1.08cqw;color:#777;letter-spacing:.025em;margin-top:.85cqw}
+.arch-join{height:1.45cqw;position:relative}
+.arch-join:before{content:'';position:absolute;left:16%;right:16%;top:.48cqw;border-top:1px solid #777}
+.arch-join:after{content:'↓';position:absolute;left:49.5%;top:-.1cqw;font-size:1.8cqw;line-height:1;color:#333;background:white;padding:0 .35cqw}
+.arch-bottom{display:grid;grid-template-columns:1.25fr 1.15fr 1.35fr;gap:1.2cqw}
+.arch-mix,.arch-output{min-height:7.2cqw}
+.arch-mix strong{font-size:1.86cqw}
+.arch-output{background:#111;border-color:#111;color:#fff}
+.arch-output .arch-id,.arch-output p{color:#cfcfcf}
+.arch-output strong{font-size:1.73cqw;letter-spacing:-.035em}
+.play .arch-top,.play .arch-branches,.play .arch-bottom{animation:in .55s .25s both}
+.play .arch-branches{animation-delay:.37s}.play .arch-bottom{animation-delay:.5s}
+#digest .arch-read{padding-left:24px;margin:16px 0 0}
+#digest .arch-read li{font-size:17px;line-height:1.35;margin:0 0 10px}
+#digest .arch-read strong{font-weight:700}
+
+/* Slide 04: feature provenance and which branch receives each block. */
+.feature-slide .copy{display:flex;flex-direction:column;justify-content:flex-start;left:7.7%;width:84.6%;top:7.8%;height:83%}
+.feature-slide h1{font-size:4.65cqw;margin:0 0 .7cqw;width:100%}
+.feature-slide .scene{opacity:.09;mask-image:none}
+.feat{display:flex;flex-direction:column;gap:1cqw;font-variant-numeric:tabular-nums}
+.feat-lead{font-size:1.35cqw;color:#555;letter-spacing:.015em}
+.feat-panels{display:grid;grid-template-columns:1fr 1fr;gap:1.25cqw}
+.feat-panel{border:1px solid #303030;background:#fff;padding:1.15cqw 1.4cqw;min-height:21.1cqw}
+.feat-panel.added{background:#111;color:#fff;border-color:#111}
+.feat-kicker{font-size:1.07cqw;letter-spacing:.12em;text-transform:uppercase;color:#6b6b6b}
+.feat-panel.added .feat-kicker,.feat-panel.added .feat-caveat{color:#c5c5c5}
+.feat-panel h2{font-size:2.45cqw;margin:.65cqw 0 1.25cqw}
+.feat-row{display:grid;grid-template-columns:6.2cqw 1fr;gap:.85cqw;padding:.48cqw 0;border-top:1px solid #d2d2d2;align-items:baseline}
+.feat-panel.added .feat-row{border-color:#4a4a4a}
+.feat-row b{font-size:1.9cqw;letter-spacing:-.05em}
+.feat-row span{font-size:1.33cqw;line-height:1.2}
+.feat-panel.added .feat-row{grid-template-columns:7.1cqw 1fr}
+.feat-panel.added .feat-row b{font-size:1.3cqw;letter-spacing:.025em;text-transform:uppercase}
+.feat-caveat{font-size:1.05cqw;line-height:1.15;margin-top:.72cqw;color:#666}
+.feat-routing{display:grid;grid-template-columns:16cqw 1fr;gap:1.3cqw;align-items:start;border-top:1px solid #555;padding-top:.85cqw}
+.feat-routing>div:first-child strong{display:block;font-size:1.75cqw;line-height:1.08}
+.feat-routing>div:first-child span{display:block;font-size:1.12cqw;color:#666;margin-top:.4cqw}
+.feat-routing table{border-collapse:collapse;width:100%;font-size:1.45cqw;text-align:center}
+.feat-routing th,.feat-routing td{border-bottom:1px solid #d2d2d2;padding:.37cqw .6cqw;font-weight:400}
+.feat-routing th:first-child,.feat-routing td:first-child{text-align:left;width:35%}
+.feat-routing th{font-size:1.16cqw;color:#666}
+.feat-routing tr:last-child td{border-bottom:0}
+.feat-routing td:nth-child(n+2){font-weight:700;font-size:1.7cqw}
+.play .feat-panels{animation:in .55s .25s both}.play .feat-routing{animation:in .55s .46s both}
+#digest .feat-read{font-size:17px;line-height:1.4;margin-top:12px}
+#digest .feat-read table{border-collapse:collapse;width:100%;margin:15px 0}
+#digest .feat-read th,#digest .feat-read td{padding:6px 10px;border-bottom:1px solid #ccc;text-align:left;font-size:15px}
 </style>
 </head>
 <body>
@@ -215,27 +333,17 @@ body.reading main{width:min(840px,94vw);margin:auto}
 <script>
 "use strict";
 const $=id=>document.getElementById(id),page=$('page'),frame=$('frame'),dialog=$('editor');
-const names=['Назва','Задача','Модель','Перевірка','Бали','Обмеження','Бонус','Висновок'];
-const labels=[[],['Заголовок','Контекст','Запитання'],['Заголовок','Підзаголовок 1','Текст 1','Підзаголовок 2','Текст 2','Підзаголовок 3','Текст 3'],...Array.from({length:5},()=>['Заголовок','Перший абзац','Другий абзац'])];
-labels[5]=['Заголовок','Дані для Т-клітин','Підзаголовок','Результат Плану C'];
-const examples=[["Finding","New IRES","Elements","Stay Hard"],["Як оцінити нові IRES?","IRES — внутрішня ділянка РНК, до якої може приєднатися рибосома, щоб почати синтез білка. Ми прогнозуємо активність IRES відносно еталона в міотубах, Т-клітинах і гепатоцитах.","Наскільки точний прогноз для родини РНК, якої модель не бачила під час навчання?"],["Архітектура моделі","Дані","Модель враховує ознаки послідовності та структури РНК.","Дві оцінки","Одна частина ансамблю LightGBM оцінює ймовірність перевищення еталона, інша — рівень активності.","Три прогнози","Об’єднуємо оцінки окремо для кожного типу клітин. Це дає змогу порівняти активність тієї самої РНК у різних клітинах."],["Розрив у 20,15 бала","У вибірці 1 686 послідовностей і 1 522 кластери. Коли розділяємо дані за кластерами, одна родина може потрапити і в навчальну, і в тестову вибірку.","Коли розділяємо дані за родинами, усі представники кожної тестової родини залишаються поза навчальною вибіркою."],["Де модель втрачає бали","На розпізнаванні активних IRES модель втратила 8,93 бала. Це 44% загального падіння.","За точність прогнозу величини активності модель двічі отримала 0 із 15 балів. Похибка перевищила допустимий поріг."],["Обмеження моделі","До однієї родини належать 297 із 300 активних прикладів для Т‑клітин. Коли ця родина потрапила в тест, для навчання залишилося лише три.","План C · один запуск","Попереднє навчання погіршило всі метрики BranchCNN, тому ми не включили цю версію до ансамблю."],["Окрема модель для гепатоцитів","Для бонусної задачі ми навчали окрему модель лише на даних гепатоцитів. Обидві моделі перевірили на тих самих прикладах.","Спеціалізована модель в обох перевірках набрала трохи більше балів. Цей висновок стосується лише гепатоцитів."],["Що показала перевірка на нових родинах?","Для гепатоцитів кореляція залишилася додатною. Для Т-клітин вона змінила знак.","Ці дані не пояснюють, які ознаки РНК визначають активність IRES. Надійність прогнозу на нових даних ще потребує незалежної перевірки."]];
+const names=["Назва","Задача","Модель","Ознаки","Скор","Спроби","Бонус","Висновок"];
+const labels=[[],["Заголовок","Контекст","Запитання"],["Заголовок","Вхід","Базові ознаки","Гілка A+G","Гілка Rank","Гілка Δ","Вихід"],["Заголовок","Базовий блок","Додані SAR-ознаки"],["Заголовок","Пояснення","Примітка"],["Заголовок","Заголовок обмеження"],["Заголовок","Пояснення","Примітка"],["Заголовок","Підсумок","Наступний крок"]];
+const examples=[["Finding","New IRES","Elements","Stay Hard"],["Постановка задачі","IRES — внутрішня ділянка РНК, до якої може приєднатися рибосома, щоб почати синтез білка. Ми прогнозуємо активність IRES відносно еталона в міотубах, Т-клітинах і гепатоцитах.","Шукали РНК-послідовності з високою IRES-активністю в потрібному типі клітин. Чи можна за самою послідовністю передбачити їхню активність відносно PV IRES?"],["Архітектура моделі","РНК-послідовність","2117 базових ознак","A+G · 9 LightGBM","Rank · 3 LGBMRanker","Δ · 3 LightGBM","rel_mtubes · rel_tcell · rel_hepa"],["Як ми будували ознаки","2117 базових ознак","+111 SAR-дескрипторів"],["Результат внутрішньої перевірки","Фінальний ансамбль A+G + Rank + Δ · два групові протоколи","OOF · 5 сідів (42–46), середнє ± SD · шкала до 75. Це не результат закритого тесту."],["Що ми спробували","Обмеження даних"],["Бонус · модель для гепатоцитів","Окремий спеціаліст навчений лише на log₂-активності гепатоцитів. Код і ваги є в репозиторії.","Чесна OOF-перевірка після виправлення ранньої зупинки: один сід (42), шкала до 9 балів."],["Що ми отримали","Робочий пайплайн ранжує кандидатні IRES для трьох типів клітин лише за послідовністю.","Наступний крок — перевірити відібрані кандидати експериментально на нових родинах РНК."]];
 const text=JSON.parse($('saved').textContent)||examples.map(a=>a.slice());
-const sources=[["Умови захисту","Журі відводить п’ять хвилин і оцінює зрозумілість, біологічне обґрунтування, архітектуру, метрики й обмеження. За презентацію передбачено 15 балів.","README.md","harness/presentation/README.md"],["Запит журі · 00:01–02:10","Журі хоче оцінювати більші набори, зокрема незнайомі послідовності. Дві внутрішні перевірки показують чутливість моделі до складу даних. Вони не замінюють зовнішнього тесту.","README.md","harness/common/03-mentor-qa-19dec.md"],["Архітектура основної моделі","Опис стосується ансамблю A + G із журналу експериментів. Дослідні моделі з інших гілок не включено до цього опису.","SOLUTION.md","harness/ml/02-experiment-log.md"],["Перевірка цифр · запис від 19.12 о 20:28","36,80 та 16,65 належать одному повторному запуску ансамблю. 36,45 — повторна оцінка раніше збереженого файлу oof_best.npy. Значення 38,30 і 17,20 включають розрахунковий внесок третього критерію. Для слайда взято лише виміряні бали. При поділі за родинами середній бал базової моделі вищий за бал цього запуску ансамблю. Кількість запусків різна, тому даних для висновку про перевагу однієї моделі недостатньо.","harness/ml/02-experiment-log.md","harness/presentation/limitations.md"],["Чотири критерії з 75 балів","У таблиці подано внесок кожного критерію в сумарний бал. Для третього критерію нуль означає, що похибка прогнозу перевищила допустимий поріг. Офіційний результат за цей критерій невідомий.","README.md","harness/ml/02-experiment-log.md"],["Обмеження даних · 06:46–07:07","Журі звернуло увагу на нерівномірний склад вибірки. Майже всі активні приклади для Т-клітин зосереджені в одній родині. Від’ємна кореляція описує конкретний тест. Її не варто переносити на всі майбутні вибірки.","harness/presentation/limitations.md","harness/ml/02-experiment-log.md"],["Бонус · 02:12–04:10","Оцінки обох моделей перераховано за бонусними правилами. Це середні за п’ять запусків на тих самих розбиттях. Значення 3,72 та 3,03 у звіті стосуються вже об’єднаних прогнозів п’яти запусків.","harness/ml/04-m5-bonus-specialists.md","harness/common/03-mentor-qa-19dec.md"],["Межі висновку · 00:43–01:45","Коефіцієнти Спірмена наведено для основного ансамблю серед активних прикладів. Ми не заявляємо про відкриття нового IRES чи доведений біологічний механізм.","harness/ml/02-experiment-log.md","harness/presentation/limitations.md"]];
-const planNote="План C · негативне перенесення. За наданим підсумком експерименту, в одному запуску (seed 42) BranchCNN після попереднього навчання на зовнішньому наборі MPRA GSE74277 поступилася за всіма метриками тій самій моделі, навченій з нуля. Додавання цієї версії не покращило результат ансамблю. Команда зупинила експеримент за критерієм із § 5 Плану C. Висновок стосується цього запуску.";
-const timing=[10,30,35,45,35,45,30,40];
-const timeInfo="Орієнтир для виступу — 4 хв 30 с із 5 хв. Ще 30 с залишаємо на переходи та паузи. На слайді 6 для Плану C передбачено 10 с із 45 с.";
-const base='https://github.com/MartyniukAleksei/KSEWinOmicsHackathon2026/blob/c28de0313c107c3759b6c197be16451fe7d5886e/';
-const study='https://pmc.ncbi.nlm.nih.gov/articles/PMC8436584/';
-const mainResults=[['Критерій','За кластерами','За родинами','Максимум'],['Розпізнавання активних IRES','13,41','4,48','21'],['Порядок за активністю','7,05','2,86','18'],['Величина активності','0,00','0,00','15'],['Відмінності між типами клітин','16,34','9,30','21'],['Разом','36,80','16,65','75']];
-const bonusResults=[['Модель','За кластерами','За родинами'],['Основна, прогноз для гепатоцитів','3,54 ± 0,02','2,89 ± 0,05'],['Спеціалізована','3,65 ± 0,06','2,96 ± 0,07']];
-const firstNote='Внутрішня перевірка основного ансамблю, один запуск. Максимум за чотири критерії — 75 балів.';
-const reference='Базова модель за п’ять запусків у середньому набрала 35,42 ± 0,11 за кластерами та 18,61 ± 0,46 за родинами.';
-const bonusNote='Бали з 9 за бонусними правилами. Середнє ± стандартне відхилення за п’ять запусків на однакових розбиттях.';
-const rhoNote='Кореляція Спірмена для активних прикладів у Т‑клітинах, основна модель.';
-const finNote='Кореляція Спірмена для основної моделі серед активних прикладів. Зліва — за кластерами, справа — за родинами.';
-const summary3='За кластерами — 36,80 із 75. За родинами — 16,65 із 75.';
-const compare5='За кластерами +0,414. За родинами −0,259.';
-const compare7='Гепатоцити +0,512 → +0,401. Т-клітини +0,414 → −0,259.';
+const sources=[["Умови захисту","П’ять хвилин, архітектура, метрики та обмеження.","harness/presentation/README.md"],["Постановка задачі","Вхід і вихід відповідають умовам; прогноз — додатне відношення до PV IRES.","harness/common/01-case-brief.md"],["Архітектура","Фінальна конфігурація: A+G, Rank і Δ з рівними вагами; SAR лише для Rank і Δ.","artifacts/branches.json","src/predict.py"],["Інженерія ознак","2117 базових ознак і 111 SAR-дескрипторів із послідовності. Мотиви — гіпотези, а не доведене зв’язування білків.","src/features.py","src/sar_features.py"],["Фінальна OOF-перевірка","GroupKFold за кластерами та неперетинні родини з окремою відкладеною Picornaviridae; сіди 42–46. Блок 3 на train-проксі — 0. Калібрування s=0,29 — аналітична проєкція.","harness/ml/09-codex-final-ensemble-validation.md","src/scoring.py"],["Завершені спроби","M2, M4, заморожений RNA-FM, зовнішнє MPRA-переднавчання та додаткові структурні ознаки. Показані лише підтверджені висновки; M4 має один сід і недоступні фінальні чекпойнти.","harness/ml/09-codex-final-ensemble-validation.md","harness/ml/08-external-pretrain.md","harness/presentation/limitations.md"],["Бонусний спеціаліст hepa","Ваги hepa і код інференсу є в репозиторії. Чесні 3,590/9 і 2,989/9 виміряно після виправлення витоку ранньої зупинки на seed 42. Фінальні ваги використовують раунди попереднього fit.","BONUS.md","artifacts/bonus/bonus.json","harness/ml/02-experiment-log.md"],["Підсумок","Внутрішні OOF-оцінки не замінюють закритий тест і експериментальне підтвердження IRES. Під family CV активність двох типів клітин зосереджена в Picornaviridae.","harness/ml/09-codex-final-ensemble-validation.md","harness/presentation/limitations.md"]];
+const timing=[10,30,40,30,55,55,30,25];
+const timeInfo="Орієнтир — 4 хв 35 с із 5 хв; 25 с на переходи та паузи.";
+const mainResults=[["Критерій","Кластери","Родини","Макс."],["Активні IRES","12,95","9,45","21"],["Порядок активності","7,33","4,94","18"],["Величина активності","0,00","0,00","15"],["Різниця між клітинами","16,28","12,87","21"]];
+const attempts=[["Заморожений RNA-FM", "Чи допоможуть готові ознаки RNA-FM ранжувати активні IRES?", "Ранжування не покращилося. За кластерами гілка A втратила 0,45 бала."], ["M2 · CNN", "Чи виявить CNN корисні мотиви в послідовності?", "Бал за родинами сильно коливався між запусками (6,67 ± 5,24)."], ["M4 · RNA-FM", "Чи покращить донавчання результат ансамблю?", "З вагою M4 у 10% бал за кластерами знизився з 36,58 до 36,41 за один запуск."], ["Зовнішні дані MPRA", "Чи допоможе CNN попереднє навчання на інших даних?", "За кластерами CNN набрала 21,21 бала після переднавчання і 24,14 з нуля (сід 42)."], ["Ознаки для гепатоцитів", "Чи допоможуть позиція мотивів і локальна структура РНК?", "Зміна бала була в межах шуму. Пробу провели до виправлення витоку даних."]];
+const base="https://github.com/MartyniukAleksei/KSEWinOmicsHackathon2026/blob/main/";
+const study="https://pmc.ncbi.nlm.nih.gov/articles/PMC8436584/";
 let pos=0;
 const tabs=names.map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);document.querySelector('nav').append(b);return b});
 function node(type,parent,cls='',value=''){
@@ -253,25 +361,46 @@ function drawTable(parent,rows){
  const t=node('table',parent);
  rows.forEach((values,i)=>{const tr=node('tr',t);values.forEach(v=>node(i?'td':'th',tr,'',v))})
 }
-function evidence(i,parent){
- if(i<3)return;
- const group=node('div',parent,'evidence');
- if(i===3){
-  let grid=node('div',group,'bars');
-  for(let [label,score] of [['За кластерами',36.8],['За родинами',16.65]]){
-   node('div',grid,'',label);node('span',node('div',grid,'bg')).style.width=(100*score/75)+'%';
-   node('strong',grid,'',score.toFixed(2).replace('.',','))
-  }
-  node('div',group,'note',firstNote);node('div',group,'sub',reference)
- }else if(i===4||i===6){
-  drawTable(group,i===4?mainResults:bonusResults);
-  node('div',group,'note',i===4?'Один запуск основного ансамблю. Через округлення сума рядків може відрізнятися від підсумку на 0,01 бала.':bonusNote)
- }else{
-  const duo=node('div',group,'duo');
-  const pairs=i===5?[['За кластерами','+0,414'],['За родинами','−0,259']]:[['Гепатоцити','+0,512 → +0,401'],['Т-клітини','+0,414 → −0,259']];
-  for(let [label,score] of pairs){let g=node('div',duo);node('small',g,'',label);node('b',g,'',score)}
-  node('div',group,'note',i===5?rhoNote:finNote)
+function scoreSlide(block,values){
+ node('p',block,'score-lead',values[1]);
+ const grid=node('div',block,'score-grid');
+ for(const [label,value,detail,cls] of [
+  ['Групування за кластерами','36,56 ± 0,05','/ 75 · споріднені родини можуть бути по обидва боки','cluster'],
+  ['Нові родини','27,26 ± 0,23','/ 75 · тестова родина відсутня в навчанні','family']
+ ]){
+  const card=node('div',grid,'score-card '+cls);node('span',card,'',label);node('strong',card,'',value);node('small',card,'',detail)
  }
+ const detail=node('div',block,'score-detail');
+ drawTable(detail,mainResults);
+ node('p',block,'score-foot',values[2]);
+}
+function attemptSlide(block,values,read){
+
+ const grid=node('div',block,'attempt-grid');
+ const cards=[...attempts,[values[1],'До Picornaviridae належать 204 з 207 активних IRES у міотубах і 297 з 300 у Т-клітинах.','Без цієї родини для навчання лишається по три активні приклади.']];
+ cards.forEach(([title,hypothesis,result])=>{
+  const card=node('div',grid,'attempt-card');
+  node(read?'h3':'h2',card,'',title);
+  node('p',card,'',hypothesis);
+  node('p',card,'attempt-result',result);
+ });
+}
+function bonusSlide(block,values){
+ node('p',block,'bonus-lead',values[1]);
+ const grid=node('div',block,'bonus-grid');
+ for(const [label,value] of [['Кластери','3,59'],['Нові родини','2,99']]){const card=node('div',grid,'bonus-card');node('span',card,'',label);node('strong',card,'',value);node('small',card,'','/ 9 балів')}
+ const flow=node('div',block,'bonus-flow');
+ for(const name of ['2117 ознак','3 голови LightGBM','Калібрування hepa','rel_hepa'])node('span',flow,'',name);
+ node('p',block,'bonus-foot',values[2]);
+}
+function closingSlide(block,values){
+ node('p',block,'closing-lead',values[1]);
+ const list=node('div',block,'closing-list');
+ for(const [n,title,body] of [
+  ['01','Відтворюваний прогноз','Три гілки, ваги та інференс для нової послідовності в репозиторії.'],
+  ['02','Межа узагальнення','Family CV дає 27,26 ± 0,23 / 75; абсолютна величина активності на train-проксі не приносить балів.'],
+  ['03','Наступна перевірка',values[2]]
+ ]){const row=node('div',list,'closing-row');node('span',row,'',n);node('strong',row,'',title);node('p',row,'',body)}
 }
 function art(i){
  if(i===0){
@@ -283,39 +412,117 @@ function art(i){
   return
  }
  page.removeAttribute('aria-label');
- if(i===1)layer(left,-14.8,0,100,true);
- if(i===2)layer(chr,-35.7,43.5,91);
- if(i===3)layer(axon,43,-4,57);
- if(i===4)layer(left,-15,64,45,true);
- if(i===5)layer(axon,-35,10,145);
- if(i===6)layer(chr,58,-4,57);
- if(i===7){layer(left,-10.5,-6,52,true);layer(axon,43,43,57,false,true)}
+ if(i===3){layer(axon,69,-5,42);return}
+ const j=i>3?i-1:i;
+ if(j===1)layer(left,-14.8,0,100,true);
+ if(j===2)layer(chr,-35.7,43.5,91);
+ if(j===3)layer(axon,43,-4,57);
+ if(j===4)layer(left,-15,64,45,true);
+ if(j===5)layer(axon,-35,10,145);
+ if(j===6)layer(chr,58,-4,57);
+ if(j===7){layer(left,-10.5,-6,52,true);layer(axon,43,43,57,false,true)}
+}
+function architecture(block,values,read=false){
+ if(read){
+  const list=node('ol',block,'arch-read');
+  for(const [heading,detail] of [
+   [values[1],'На вході лише guid і sequence; guid переходить у результат без змін.'],
+   [values[2],'k-мери, ITAF-мотиви й структура ViennaRNA. Для Rank і Δ додаємо 111 SAR-дескрипторів.'],
+   [values[3],'Для кожного типу клітин: регресія повної шкали, класифікатор активності та регресія серед активних.'],
+   [values[4],'Окрема модель ранжує активність для кожного типу клітин.'],
+   [values[5],'Три моделі прогнозують попарні різниці log₂-активності між клітинами.'],
+   ['Об’єднання','Нормуємо вихід кожної гілки, усереднюємо з вагами 1:1:1, застосовуємо спільну калібровку s = 0,29 і переводимо log₂ у додатні співвідношення.'],
+   [values[6],'Активність відносно PV IRES у міотубах, Т-клітинах і гепатоцитах.']
+  ]){
+   const item=node('li',list);node('strong',item,'',heading);node('span',item,'',' — '+detail)
+  }
+  return
+ }
+ const diagram=node('div',block,'arch');
+ node('div',diagram,'arch-lead','ІНФЕРЕНС · НА ВХОДІ ЛИШЕ GUID І SEQUENCE');
+ const top=node('div',diagram,'arch-top');
+ const input=node('div',top,'arch-box');
+ node('span',input,'arch-id','01 / ВХІД');node('strong',input,'',values[1]);
+ node('p',input,'','300–1000 нт · guid без змін');
+ node('div',top,'arch-arrow','→');
+ const features=node('div',top,'arch-box arch-features');
+ const baseFeatures=node('div',features);
+ node('span',baseFeatures,'arch-id','02 / ОЗНАКИ');node('strong',baseFeatures,'',values[2]);
+ node('p',baseFeatures,'','k-мери · ITAF-мотиви · ViennaRNA');
+ const sar=node('div',features,'arch-sar');
+ node('span',sar,'arch-id','ДЛЯ RANK І Δ');node('strong',sar,'','+111 SAR');
+ node('p',sar,'','мотиви й геометрія послідовності');
+ node('div',diagram,'arch-fork-label','↓  три паралельні гілки  ↓');
+ const branches=node('div',diagram,'arch-branches');
+ for(const [index,title,body,mini] of [
+  ['03A',values[3],'Повна регресія + P(активна) + регресія активних','3 голови × 3 типи клітин'],
+  ['03B',values[4],'Окреме ранжування сили IRES для кожної клітини','навчальна ціль: NDCG'],
+  ['03C',values[5],'Попарні Δlog₂ → клітинна специфічність','mtubes–tcell · mtubes–hepa · tcell–hepa']
+ ]){
+  const card=node('div',branches,'arch-branch');
+  node('span',card,'arch-id',index+' / МОДЕЛЬ');node('strong',card,'',title);
+  node('p',card,'',body);node('div',card,'arch-mini',mini)
+ }
+ node('div',diagram,'arch-join');
+ const bottom=node('div',diagram,'arch-bottom');
+ const mix=node('div',bottom,'arch-mix');
+ node('span',mix,'arch-id','04 / АНСАМБЛЬ');node('strong',mix,'','z-score → середнє 1:1:1');
+ node('p',mix,'','Один log₂-прогноз на тип клітин');
+ const cal=node('div',bottom,'arch-mix');
+ node('span',cal,'arch-id','05 / КАЛІБРУВАННЯ');node('strong',cal,'','κ + 0,29 · (ŷ − центр)');
+ node('p',cal,'','log₂ → 2ˣ → відношення');
+ const output=node('div',bottom,'arch-output');
+ node('span',output,'arch-id','06 / ВИХІД · ВІДНОСНО PV IRES');
+ node('strong',output,'',values[6]);
+ node('p',output,'','Три скінченні додатні співвідношення');
+}
+function featureDiagram(block,values,read=false){
+ if(read){
+  const wrap=node('div',block,'feat-read');
+  node('p',wrap,'','Усі ознаки обчислюємо лише з послідовності РНК. Таксономію, родину й кластер використовуємо тільки для валідації.');
+  node('h3',wrap,'',values[1]);
+  node('p',wrap,'','1364 глобальні k-мери; 680 k-мерів на 5′ і 3′ кінцях; 59 мотивних, композиційних і довжинних ознак; 14 показників структури ViennaRNA.');
+  node('h3',wrap,'',values[2]);
+  node('p',wrap,'','Позиційні ITAF-мотиви, геометрія PPT та AUG, потенційна комплементарність до 18S рРНК, регіональний склад і ентропія. Це гіпотези про механізм, а не доказ взаємодії.');
+  drawTable(wrap,[['Гілка','2117 базових','+111 SAR'],['A+G','✓','—'],['Rank','✓','✓'],['Δ','✓','✓']]);
+  return
+ }
+ const diagram=node('div',block,'feat');
+ node('div',diagram,'feat-lead','ЛИШЕ SEQUENCE → ДЕТЕРМІНОВАНІ ОЗНАКИ → ВХОДИ ГІЛОК');
+ const panels=node('div',diagram,'feat-panels');
+ const base=node('div',panels,'feat-panel');
+ node('span',base,'feat-kicker','01 / ОСНОВА ДЛЯ ВСІХ ГІЛОК');
+ node('h2',base,'',values[1]);
+ for(const [n,label] of [['1364','глобальні k-мери, k = 1…5'],['680','k-мери на 5′ і 3′ кінцях'],['59','мотиви, склад і довжина'],['14','структура ViennaRNA']]){
+  const row=node('div',base,'feat-row');node('b',row,'',n);node('span',row,'',label)
+ }
+ const added=node('div',panels,'feat-panel added');
+ node('span',added,'feat-kicker','02 / БІОЛОГІЧНІ ГІПОТЕЗИ КОМАНДИ');
+ node('h2',added,'',values[2]);
+ for(const [n,label] of [['ITAF','мотиви у 5′ / центрі / 3′'],['IRES','PPT, uAUG, Kozak та відстані'],['18S','потенційна комплементарність'],['РЕГІОНИ','GC/AT-градієнти й ентропія']]){
+  const row=node('div',added,'feat-row');node('b',row,'',n);node('span',row,'',label)
+ }
+ node('div',added,'feat-caveat','Мотив у послідовності ≠ доведене зв’язування білка.');
+ const route=node('div',diagram,'feat-routing');
+ const note=node('div',route);
+ node('strong',note,'','Яка гілка що бачить');
+ node('span',note,'','family і cluster — лише для CV');
+ drawTable(route,[['Гілка','2117 базових','+111 SAR'],['A+G','✓','—'],['Rank','✓','✓'],['Δ','✓','✓']]);
 }
 function fillBody(i,block,values,read=false){
  node(read?'h2':'h1',block,read?'':'ink',values[0]);
- if(i===2){
-  const group=node('div',block,read?'':'stack');
-  for(let n=1;n<values.length;n+=2){
-   let part=node('div',group,read?'':'row');
-   if(!read){node('span',part,'num','0'+((n+1)/2));part=node('div',part)}
-   node(read?'h3':'h2',part,'',values[n]);node('p',part,'',values[n+1])
-  }
- }else{
-  if([4,5,7].includes(i))evidence(i,block);
-  if(values[1].trim())node('p',block,'',values[1]);
-  if(i===6)evidence(i,block);
-  if(i===5){node(read?'h3':'h2',block,'plan-title',values[2]);node('p',block,'',values[3])}
-  else if(values[2].trim())node('p',block,'',values[2]);
-  if(i===3)evidence(i,block)
- }
+ if(i===2)architecture(block,values,read);
+ else if(i===3)featureDiagram(block,values,read);
+ else if(i===4)scoreSlide(block,values);
+ else if(i===5)attemptSlide(block,values,read);
+ else if(i===6)bonusSlide(block,values);
+ else if(i===7)closingSlide(block,values);
+ else{if(values[1].trim())node('p',block,'',values[1]);if(values[2].trim())node('p',block,'',values[2])}
 }
 function render(i,values,animated){
- page.replaceChildren();page.className='s'+i;
+ page.replaceChildren();page.className='s'+(i>3?i-1:i)+(['','', '', ' feature-slide',' score-slide',' attempt-slide',' bonus-slide',' closing-slide'][i]||'');
  art(i);
- if(i){
-  fillBody(i,node('section',page,'copy'),values);
-  node('div',page,'folio',String(i+1).padStart(2,'0'))
- }
+ if(i){fillBody(i,node('section',page,'copy'),values);node('div',page,'folio',String(i+1).padStart(2,'0'))}
  if(animated)page.classList.add('play')
 }
 function show(i,animated=true){
@@ -346,7 +553,7 @@ function fillForm(data){
  data.forEach((str,i)=>{
   const lab=node('label',$('fields'),'',labels[pos][i]);
   const area=node('textarea',lab);
-  area.value=str;area.rows=i===0||pos===2&&i%2===1||pos===5&&i===2?1:3;area.required=!i
+  area.value=str;area.rows=i===0||pos===2&&i%2===1?1:3;area.required=!i
  })
 }
 function edit(){
@@ -360,7 +567,7 @@ dialog.onclose=()=>show(pos,false);
 $('reset').onclick=()=>{fillForm(examples[pos]);$('warning').hidden=true};
 function fits(){
  let box=page.querySelector('.copy'),r=box.getBoundingClientRect(),unit=page.clientWidth;
- return [...box.querySelectorAll('h1,h2,p,.evidence')].every(t=>{const a=t.getBoundingClientRect();return a.top>=r.top-2&&a.bottom<=r.bottom+2&&t.scrollWidth<=t.clientWidth+1})&&(pos!==2||box.querySelector('h1').getBoundingClientRect().bottom<r.top+.15*unit)
+ return [...box.querySelectorAll('h1,h2,p,.arch,.arch strong,.feat,.feat strong,.feat table,.score-grid,.score-detail,.attempt-grid,.attempt-card,.bonus-grid,.bonus-flow,.closing-list')].every(t=>{const a=t.getBoundingClientRect();return a.top>=r.top-2&&a.bottom<=r.bottom+2&&t.scrollWidth<=t.clientWidth+1})&&(pos!==2||box.querySelector('h1').getBoundingClientRect().bottom<r.top+.15*unit)
 }
 function toSlide(i){
  document.body.classList.remove('reading');$('digest').hidden=true;
@@ -384,12 +591,11 @@ function reading(){
   const [title,body,...list]=sources[i];node('strong',a,'',title);node('div',a,'',body);
   const refs=node('div',a,'refs');
   function link(label,href){const v=node('a',refs,'',label);v.href=href;v.target='_blank';v.rel='noopener noreferrer'}
-  for(let file of list)link(file,base+file);
+  for(let file of list)link(file,'../../'+file);
   if(i===1)link('Визначення IRES',study);
-  if(i===5){const note=node('aside',article);node('strong',note,'','Зі скриншота команди');node('div',note,'',planNote)}
  }
  const end=node('article',d);node('h3',end,'','Для перевірки перед поданням');
- node('p',end,'byline','Джерела — коміт c28de03, запис розмови з журі й окремий підсумок Плану C. На момент перегляду репозиторій приватний. У записі на 04:12–05:43 журі просить публічний репозиторій і фіксацію версії до 11:00. Показані внутрішні оцінки не є результатами закритого тесту.');
+ node('p',end,'byline','Показані бали — внутрішні OOF-оцінки, а не результат закритого тесту. Бонусний бал після виправлення витоку виміряно для одного сіда.');
  window.scrollTo(0,0)
 }
 $('read').onclick=reading;
