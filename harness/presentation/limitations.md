@@ -390,3 +390,24 @@ deliverable that was never cloned on a second operating system is not a tested d
 - Runtime and memory of the shipped pipeline, and whether inference needs a GPU
 - Which features turned out to carry the signal, and whether any has a mechanism
 - Anything that failed: wrong architectures, libraries that would not install, dead ends
+
+## Shipped vs measured, stated before anyone asks (20.12, 10:30)
+
+Three gaps between what we measured and what the frozen repository actually runs. All three
+are ours to state, not theirs to find. Detail and numbers: `harness/ml/09-shipped-vs-measured-audit.md`.
+
+1. **Our headline numbers are five-seed ensembles; the shipped main model is one seed.**
+   The experiment log scores everything against `Base 35.25 / 17.34`, which is a five-seed
+   ensemble, while `artifacts/final/calibration.json` says `"seed": 42` and ships nine
+   boosters. Single-seed means are `34.36 / 16.87`. Unless the seed ensemble lands before
+   the freeze, the number to quote for the submitted model is the single-seed one.
+2. **The CPU stack our own log recommends is not shipped.** `50/50 feat_motifs +
+   pooled_mt_motifs` is logged as "+0.86, keep and recommend for the final CPU stack", but
+   that gain is cluster-only — on the family protocol it is 17.11 against 17.34, i.e.
+   **−0.23** — and it is not executable at inference: no weights for either branch exist on
+   disk and the branch registry holds only `lightgbm` and `rnafm`.
+3. **The M2 complementarity is a measurement, not a model.** Blending the CNN into the
+   mtubes and tcell heads at w = 0.4 is worth +2.97 on the family protocol with no cluster
+   cost, which is the largest family-protocol gain we found. No checkpoint was ever
+   serialised, so it ships as a finding and a recommendation for whoever continues this,
+   not as part of the submission.
