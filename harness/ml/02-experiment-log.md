@@ -1,5 +1,18 @@
 # Experiment log
 
+## 2026-12-20 — final three-branch verification, five seeds
+
+Fixed equal-weight A+G LightGBM + rank + delta on shared folds, seeds 42–46:
+`cluster` **36.56 ± 0.05**, `family` **27.26 ± 0.23** (B3 = 0 on the
+training proxy). A+G alone: **36.53 ± 0.05 / 17.30 ± 0.30**; paired gain
+**+0.03 ± 0.08 / +9.96 ± 0.20**. No weights were tuned. A+G OOF was refitted
+with fixed rounds to avoid outer-fold early stopping; this is a composition
+check, not an exact reconstruction of the shipped all-data boosters. The
+three-branch inference self-test passed and repeated byte-identically.
+Details, M4/M2 exclusion and scripts: [`09-codex-final-ensemble-validation.md`](09-codex-final-ensemble-validation.md).
+
+---
+
 Newest first. Format and the two-numbers rule: see [`README.md`](README.md).
 
 **Status note, 19.12.** Branch A has both protocols at five seeds — the entry dated 19:41.

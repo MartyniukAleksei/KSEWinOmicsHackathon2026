@@ -13,9 +13,9 @@
   ],
   "branches": [
     {"name": "lgbm",  "kind": "lightgbm", "weight": 1.0, "required": true,  "zscore": true},
-    {"name": "rank",  "kind": "rank",     "weight": 1.0, "required": false, "zscore": true,
+    {"name": "rank",  "kind": "rank",     "weight": 1.0, "required": true, "zscore": true,
      "ckpt_dir": "artifacts/rank"},
-    {"name": "delta", "kind": "delta",    "weight": 1.0, "required": false, "zscore": true,
+    {"name": "delta", "kind": "delta",    "weight": 1.0, "required": true, "zscore": true,
      "ckpt_dir": "artifacts/delta"}
   ]
 }

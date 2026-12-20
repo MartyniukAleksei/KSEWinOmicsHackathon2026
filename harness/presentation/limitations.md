@@ -316,6 +316,23 @@ rows does not break the `ρ ≈ 0.44` ceiling when the external assay differs in
 (174-nt linear fragments vs 300–1000-nt circular IRESs) and cell context (single H1299 line
 vs the hepatocyte/myotube/T-cell ITAF contrast).
 
+**Final ensemble check updates the T-cell limitation.** The negative T-cell
+active ranking above describes the older LightGBM model alone. With equal-weight
+rank and delta branches, five-seed family OOF active Spearman is **+0.125 ± 0.030**
+for T cells and **+0.265 ± 0.013 / +0.448 ± 0.008** for myotubes/hepatocytes.
+The family fold is still structurally weak: nearly all active myotube and T-cell
+examples are in Picornaviridae, so this positive OOF signal is not a guarantee
+for unseen families. Cluster score **36.56 ± 0.05** and family score
+**27.26 ± 0.23** are from five fixed seeds and shared folds; train-proxy block 3
+remains zero. The 12-sequence synthetic inference self-test passed, but the
+benchmark labels are withheld. See `harness/ml/09-codex-final-ensemble-validation.md`.
+
+**M2 did not survive five-seed family validation.** The raw-sequence CNN scored
+**21.14 ± 0.53** cluster and **6.67 ± 5.24** family (seeds 42–46). Its family
+score varied from 2.37 to 15.86, and even 10% in the honest GBDT blend gave
+no reliable improvement. Only OOF predictions ship, no final inference weights.
+It is excluded from the submission.
+
 ---
 
 ## To add as we go
