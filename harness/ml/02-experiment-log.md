@@ -15,6 +15,44 @@ examples of.
 
 ---
 
+## 2026-12-20 02:00 — the bonus had the same early-stopping leak; fixed and measured
+
+```
+## 2026-12-20 02:00 — hepa bonus, early stopping moved off the held-out fold
+cluster-CV:  B1 1.96  B2 1.57  B3 0.06  total 3.590  (1 seed, 42)   was 3.888 leaky
+family-CV:   B1 1.80  B2 1.19  B3 0.00  total 2.989  (1 seed, 42)   was 2.968 leaky
+what changed: _fit_stages early-stops on an inner 80/20 split of the fold's training rows
+verdict: keep the fix; requote the bonus as 3.59 / 2.99
+```
+
+The 01:30 audit entry found this in `evaluate.py`, `baseline.py`, `variant_g.py` and
+`length_check.py`. `bonus.py` had it too, in all three heads, and neither my branch nor the
+team's had fixed it there. Same seed, same folds, same features, one change.
+
+**Cost: -0.298 on cluster, nothing on family.** The breakdown says where it came from: the
+leak was worth only 0.036 of block 1 but moved rho from 0.525 to 0.559, and blocks 2 and 3
+both read rho. That is the expected shape -- round counts chosen by watching the held-out
+labels buy ordering on exactly those rows. On the family protocol the folds are hard enough
+that there was nothing to steal (2.968 -> 2.989, inside the +/-0.014 seed spread).
+
+Relative to the main model's measured inflation (-0.59 of 35.22 on cluster, -1.7 %), the
+bonus loses 7.7 % of its score. The bonus rests almost entirely on rho, and rho is what the
+leak inflated.
+
+One seed, not three: measured at 02:00 with nine hours to freeze, and -0.298 is about three
+times the cluster seed spread, so the sign and the rough size are not in doubt. The family
+figure, at 1.5 sigma, is "no change" rather than "+0.021".
+
+**The shipped weights still use the leaky round counts** (full=436, clf=81, act=351, the
+medians of the old CV). Deliberate: a refit was offered and declined at 02:00, close to
+freeze. Inference does not depend on early stopping, so the submission is sound; the round
+counts are probably a little large.
+
+what changed: `_fit_stages` early-stops on an inner split; `work/m5b/honest_es.py` added.
+verdict: **quote 3.59 cluster / 2.99 family.**
+
+---
+
 ## 2026-12-20 02:40 — the T-cell inversion is one fold, and the family protocol cannot measure two of our three cell types
 
 Prompted by a research note asking whether the per-fold active counts made the myotube figure

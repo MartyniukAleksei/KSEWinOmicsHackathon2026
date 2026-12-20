@@ -308,6 +308,15 @@ branch, is **AGPL-3.0**, and that propagates to a repository that ships it. We f
 at the start of the lane and did not resolve it; it is a reason the clean fallback is
 branch A alone.
 
+**The bonus numbers we quote were inflated until 02:00, and the corrected ones are lower.**
+`bonus.py` early-stopped LightGBM against the held-out fold, so the round count was chosen
+on the labels that fold then contributed to the out-of-fold matrix -- the same leak an
+outside audit found in four other evaluators. Fixed by early-stopping on an inner 80/20
+split of each fold's training rows. Measured on the same seed and folds: cluster
+3.888 -> **3.590**, family 2.968 -> **2.989**. The leak bought almost nothing in block 1
+but moved rho from 0.525 to 0.559, and blocks 2 and 3 both read rho. Quote 3.59 / 2.99.
+The comparisons between configurations survive, because both arms carried the same bias.
+
 **The bonus task has a ceiling of 8.81 of 9, and it is the assay's, not ours.** Full marks
 on block 3 require `RMSE <= R_lo = 0.1247`, which the leaflet defines as the assay's own
 replicate error (15 % RSD over n=3). An oracle that knows the true biological mean exactly,

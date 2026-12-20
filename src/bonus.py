@@ -250,37 +250,45 @@ def _fit_stages(X: pd.DataFrame, y: np.ndarray, tr: np.ndarray, va: np.ndarray,
     `raw` on log2 as measured. See `normal_scores`.
     """
     lab = (y > 0).astype(int)
-    has_va = va.size > 10
 
-    full = lgb.train(
-        reg_params(10 ** 9, seed),  # full range: always the wide parameters
-        lgb.Dataset(X.iloc[tr], label=y[tr]),
-        num_boost_round=N_ROUNDS,
-        valid_sets=[lgb.Dataset(X.iloc[va], label=y[va])] if has_va else None,
-        callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if has_va else None,
-    )
-    clf = lgb.train(
-        _seeded(CLF_PARAMS, seed),
-        lgb.Dataset(X.iloc[tr], label=lab[tr]),
-        num_boost_round=N_ROUNDS,
-        valid_sets=[lgb.Dataset(X.iloc[va], label=lab[va])] if has_va else None,
-        callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if has_va else None,
-    )
+    def inner(idx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Split training rows 80/20 for early stopping.
+
+        The held-out fold must never be the early-stopping set: `best_iteration`
+        would then be chosen on the very labels the fold contributes to the OOF
+        matrix, which is selection on the test set. An outside audit measured
+        that leak at -0.59 (cluster) and -2.60 (family) on the main model; see
+        the 01:30 entry of 02-experiment-log.md. The split is seeded, so a fold
+        re-fit at the same seed stops at the same round.
+        """
+        if idx.size < 50:
+            return idx, np.empty(0, dtype=idx.dtype)
+        perm = np.random.default_rng(seed).permutation(idx.size)
+        cut = int(0.8 * idx.size)
+        return idx[perm[:cut]], idx[perm[cut:]]
+
+    def fit(idx: np.ndarray, labels: np.ndarray, params: dict,
+            min_valid: int) -> lgb.Booster:
+        it, iv = inner(idx)
+        use_es = iv.size > min_valid
+        return lgb.train(
+            params,
+            lgb.Dataset(X.iloc[it if use_es else idx],
+                        label=labels[it] if use_es else labels[idx]),
+            num_boost_round=N_ROUNDS,
+            valid_sets=[lgb.Dataset(X.iloc[iv], label=labels[iv])] if use_es else None,
+            callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if use_es else None,
+        )
+
+    full = fit(tr, y, reg_params(10 ** 9, seed), 10)
+    clf = fit(tr, lab.astype(float), _seeded(CLF_PARAMS, seed), 10)
+
     tr_a = tr[lab[tr] == 1]
-    va_a = va[lab[va] == 1]
     act = None
     if tr_a.size >= 30:
-        lab_tr = normal_scores(y[tr_a]) if target == "rank" else y[tr_a]
-        # The validation labels get the same transform, or early stopping would be
-        # judging the head against a scale it was not trained on.
-        lab_va = normal_scores(y[va_a]) if target == "rank" else y[va_a]
-        act = lgb.train(
-            reg_params(tr_a.size, seed),
-            lgb.Dataset(X.iloc[tr_a], label=lab_tr),
-            num_boost_round=N_ROUNDS,
-            valid_sets=[lgb.Dataset(X.iloc[va_a], label=lab_va)] if va_a.size > 5 else None,
-            callbacks=[lgb.early_stopping(EARLY_STOP, verbose=False)] if va_a.size > 5 else None,
-        )
+        labels = np.full(len(X), np.nan)
+        labels[tr_a] = normal_scores(y[tr_a]) if target == "rank" else y[tr_a]
+        act = fit(tr_a, labels, reg_params(tr_a.size, seed), 5)
     return {"full": full, "clf": clf, "act": act}
 
 
